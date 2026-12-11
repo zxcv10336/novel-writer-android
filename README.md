@@ -59,12 +59,17 @@ zip 整包导入：识别入口 `SKILL.md`，把拆书、红线库这类子模�
 git clone https://github.com/zxcv10336/novel-writer-android.git
 cd novel-writer-android
 
+# 指定 Android SDK（用 Android Studio 打开可跳过，它会自动生成）
+echo "sdk.dir=/你的/Android/sdk" > local.properties
+
 # 可选：指定构建机上的 Python
 export BUILD_PYTHON=/usr/bin/python3
 
 ./gradlew assembleDebug
 # 产物：app/build/outputs/apk/debug/app-debug.apk
 ```
+
+第一次跑 wrapper 会联网下载 Gradle 8.7；Chaquopy 也会在首次构建时准备内置 Python，需要网络。
 
 只打 `arm64-v8a`（内置 Python 体积考虑）。想加别的架构，改 `app/build.gradle` 里的 `abiFilters`，但 Chaquopy 会显著增大包体。
 
