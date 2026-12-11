@@ -161,6 +161,13 @@ app/src/main/java/com/novel/writer/
 
 [MIT](LICENSE)。用、改、商用都可以，保留版权声明即可。
 
+## 版本与下载
+
+每个版本都有独立的 Release 和可安装的 APK，完整阶梯见 [VERSIONS.md](VERSIONS.md)。
+最新版：<https://github.com/zxcv10336/novel-writer-android/releases/latest>
+
+仓库里是 v2.20 的源码；v1.97 之前的安装包已不存在，无法补档。
+
 ## 反馈
 
 提 Issue：<https://github.com/zxcv10336/novel-writer-android/issues>
