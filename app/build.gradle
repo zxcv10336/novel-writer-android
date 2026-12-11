@@ -1,0 +1,84 @@
+plugins {
+    id 'com.android.application'
+}
+
+apply plugin: 'com.chaquo.python'
+
+// ---------------------------------------------------------------------------
+// 签名与专属密钥：本仓库不含任何私钥。
+// 想用「自带数据的安装包」这个功能，请自己生成一把密钥，
+// 把 keystore.properties（参考 keystore.properties.example）放到项目根目录，
+// 再把 Base64 + 异或处理后的 jks 放到 app/src/main/assets/seedkey.dat
+// （tools/make_seedkey.py 可以帮你生成）。
+// 没有这些文件也能正常构建，只是该功能会提示「本构建未配置专属签名密钥」。
+// ---------------------------------------------------------------------------
+def keyPropsFile = rootProject.file("keystore.properties")
+def keyProps = new Properties()
+if (keyPropsFile.exists()) {
+    keyPropsFile.withInputStream { keyProps.load(it) }
+}
+
+android {
+    namespace 'com.novel.writer'
+    compileSdk 34
+
+    signingConfigs {
+        if (keyPropsFile.exists()) {
+            official {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+                enableV1Signing false
+                enableV2Signing true
+            }
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.novel.writer"
+        minSdk 24
+        targetSdk 34
+        versionCode 121
+        versionName "2.20"
+
+        ndk {
+            // 只为常见手机架构打包内置 Python，控制体积
+            abiFilters 'arm64-v8a'
+        }
+        python {
+            // 指向本机 Python 3.8+（Chaquopy 用它生成内置运行时）
+            buildPython System.getenv("BUILD_PYTHON") ?: "/usr/bin/python3"
+        }
+
+        // 专属密钥口令在构建期注入，不写进源码
+        buildConfigField "String", "SEED_KEY_PASS", "\"${keyProps['seedKeyPassword'] ?: ''}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        debug {
+            if (keyPropsFile.exists()) signingConfig signingConfigs.official
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keyPropsFile.exists()) signingConfig signingConfigs.official
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+}

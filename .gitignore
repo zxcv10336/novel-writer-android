@@ -1,0 +1,36 @@
+# 构建产物
+build/
+app/build/
+.gradle/
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本机配置（含 SDK 路径、签名口令，绝不要提交）
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# 专属签名密钥（软件内「自带数据的安装包」使用，属于私钥，不入库）
+app/src/main/assets/seedkey.dat
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 工具与临时文件
+tools/backup/
+*.bak
+*.log
