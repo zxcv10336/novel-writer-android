@@ -39,6 +39,9 @@ public class AppState {
         public boolean updateAuto = true;       // 启动时自动检查（每天最多一次）
         public long updateLastCheck = 0;        // 上次成功检查的时间戳
         public String updateSkip = "";          // 用户选择「跳过此版本」的版本号
+        public String updateCache = "";         // 上次查到的版本信息（JSON），离线也能提醒
+        public long updateCacheAt = 0;          // 缓存写入时间
+        public String updatePromptKey = "";     // 已提醒过的「版本@日期」，当天同一版本不重复弹
 
         // 外观设置
         public String themeMode = "night";     // night / day
@@ -88,6 +91,9 @@ public class AppState {
                 o.put("updateAuto", updateAuto);
                 o.put("updateLastCheck", updateLastCheck);
                 o.put("updateSkip", updateSkip);
+                o.put("updateCache", updateCache);
+                o.put("updateCacheAt", updateCacheAt);
+                o.put("updatePromptKey", updatePromptKey);
                 o.put("themeMode", themeMode);
                 o.put("themeAccent", themeAccent);
                 o.put("themeName", themeName);
@@ -132,6 +138,9 @@ public class AppState {
             s.updateAuto = o.optBoolean("updateAuto", true);
             s.updateLastCheck = o.optLong("updateLastCheck", 0);
             s.updateSkip = o.optString("updateSkip", "");
+            s.updateCache = o.optString("updateCache", "");
+            s.updateCacheAt = o.optLong("updateCacheAt", 0);
+            s.updatePromptKey = o.optString("updatePromptKey", "");
             s.themeMode = o.optString("themeMode", "night");
             s.themeAccent = o.optString("themeAccent", "gold");
             s.themeName = o.optString("themeName", "indigo");

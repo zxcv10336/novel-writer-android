@@ -312,6 +312,48 @@ public class UpdateChecker {
         return 0;
     }
 
+    /** 把一次查询结果存成 JSON，供下次启动先用缓存提醒（离线可用） */
+    public static String toJson(Release r) {
+        if (r == null) return "";
+        try {
+            JSONObject o = new JSONObject();
+            o.put("tag", r.tag);
+            o.put("version", r.version);
+            o.put("title", r.title);
+            o.put("body", r.body);
+            o.put("apkUrl", r.apkUrl);
+            o.put("apkName", r.apkName);
+            o.put("apkSize", r.apkSize);
+            o.put("htmlUrl", r.htmlUrl);
+            o.put("publishedAt", r.publishedAt);
+            return o.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** 读回缓存；空串或坏数据返回 null */
+    public static Release fromJson(String json) {
+        if (json == null || json.trim().isEmpty()) return null;
+        try {
+            JSONObject o = new JSONObject(json);
+            Release r = new Release();
+            r.tag = o.optString("tag", "");
+            r.version = o.optString("version", "");
+            if (r.version.isEmpty()) return null;
+            r.title = o.optString("title", "");
+            r.body = o.optString("body", "");
+            r.apkUrl = o.optString("apkUrl", "");
+            r.apkName = o.optString("apkName", "");
+            r.apkSize = o.optLong("apkSize", 0);
+            r.htmlUrl = o.optString("htmlUrl", PAGE);
+            r.publishedAt = o.optString("publishedAt", "");
+            return r;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** 后台线程查一次；回调也在后台线程，界面操作自己切主线程 */
     public static void check(final Context ctx, final Callback cb) {
         Thread t = new Thread(new Runnable() {

@@ -634,6 +634,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
+                {"v2.24", "打开软件时自动提醒新版本。以前启动检查是静默的，只有恰好撞上 24 小时窗口才会弹窗，用户经常看不到；现在改成：① 每次打开先用本地缓存判断——上次查到的版本比本机新、且没被跳过，就直接弹更新对话框，不联网也能提醒；② 缓存超过 6 小时或还没有，再在后台静默查一次 GitHub，结果写回缓存。同一版本每天最多自动提醒一次，点「以后再说」或「跳过此版本」当天就不再打扰，设置页的手动检查不受这个限制。软件设置的开关文案改为「打开软件时提醒新版本（每天最多一次）」，状态行会直接显示「可更新：vX.XX · 体积」，什么时候该升级一眼能看到。"},
                 {"v2.23", "两个更新弹窗统一成同一套外观，都是自绘的玻璃卡片，不再有系统白底弹窗混在里面。「发现新版本」重排了层级：顶部小标题配「最新」标签，版本号放大到 27sp，下面一行是当前版本 · 体积 · 发布日期，再用一条细分隔线接更新说明；说明超过一屏时自动变成可滚动区（最高 210dp），按钮改成一主两次——整行的「下载并安装」在上，下面并排「打开发布页」和「以后再说 / 跳过此版本」，不再三个按钮挤成一行。「正在下载」也从系统进度框换成自绘卡片：标题、版本号、安装包文件名、渐变进度条（底轨 + 双色填充）、左侧百分比右侧「已下载 / 总大小」，底部一个「取消下载」，点一下立即中断，断点不会留下半个包。顺带补上了兜底路径的信息缺口——走网页重定向取版本号时，现在会读 releases.atom 拿这个版本的更新说明和时间，再对拼出的直链发一次 HEAD 取体积，所以不会再出现「这个版本没有附更新说明」「大小未知」；说明里的 Markdown 记号也会先清理成纯文本再显示。"},
                 {"v2.22", "设置页「版本与更新」精简：去掉检查更新卡片上的整段说明文字，只留标题、当前版本与上次检查、按钮和自动检查开关，页面更短。功能没有变化：还是读 GitHub Releases 比版本、可下载安装、可跳版本、可关自动检查。"},
                 {"v2.21", "新增「检查更新」，直接对着自己的 GitHub 仓库（zxcv10336/novel-writer-android）查版本，不经过任何中转服务。软件设置新增「版本与更新」卡片：显示当前版本、versionCode 与上次检查时间，点「检查更新」会读 Releases 接口取最新版，和本机版本按点分段比大小（2.21 > 2.20，2.9 < 2.10）；有新版本就弹出更新说明、体积和发布时间，可以直接「下载并安装」——下载带进度，落盘后先校验文件是有效 APK、包名确实是 com.novel.writer、大小与发布信息一致，任一项不对就拒绝安装并说明原因，通过后交给系统安装器，同时往「下载」复制一份兜底；也可以「打开发布页」自己下。启动时会静默检查，每天最多一次，查不到不打扰，可在设置里关掉，也能对某个版本点「跳过此版本」，之后不再为它弹窗，手动检查时会自动解除跳过。自检从 11 组扩到 12 组，新增「更新通道」：真发一次 GitHub 请求，报耗时、最新版本、安装包名与体积，核对直链是否走 GitHub HTTPS，并判断当前版本是否已是最新；断网或接口限流时只提示不影响写作。关于页补了源码与版本的入口。顺手把设置页里重复出现的两张自检卡合并成一张——以前一张是旧的内联检测、一张是全功能自检，现在只留后者，入口不再重复。"},
@@ -868,7 +869,7 @@ public class PrefsActivity extends Activity {
         upCard.addView(autoRow, aulp);
 
         TextView autoTxt = new TextView(this);
-        autoTxt.setText("启动时自动检查（每天最多一次）");
+        autoTxt.setText("打开软件时提醒新版本（每天最多一次）");
         autoTxt.setTextColor(TEXT);
         autoTxt.setTextSize(sz(13));
         autoRow.addView(autoTxt, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -884,7 +885,7 @@ public class PrefsActivity extends Activity {
         autoRow.addView(autoToggle, new LinearLayout.LayoutParams(dp(76), dp(40)));
         autoToggle.setOnClickListener(v -> {
             state.settings.updateAuto = !state.settings.updateAuto;
-            AppLog.log(this, AppLog.CFG, "启动时自动检查更新：" + state.settings.updateAuto);
+            AppLog.log(this, AppLog.CFG, "打开软件时提醒新版本：" + state.settings.updateAuto);
             save();
             render();
         });
@@ -908,6 +909,8 @@ public class PrefsActivity extends Activity {
                     return;
                 }
                 state.settings.updateLastCheck = System.currentTimeMillis();
+                state.settings.updateCache = UpdateChecker.toJson(r);
+                state.settings.updateCacheAt = state.settings.updateLastCheck;
                 if (newer) state.settings.updateSkip = "";
                 state.save(PrefsActivity.this);
                 upNow.setText(updateStatus());
@@ -941,7 +944,7 @@ public class PrefsActivity extends Activity {
         aboutRow.addView(aboutTextCol, atcl);
 
         TextView aboutName = new TextView(this);
-        aboutName.setText("小说写作助手 v2.23");
+        aboutName.setText("小说写作助手 v2.24");
         aboutName.setTextColor(TEXT);
         aboutName.setTextSize(sz(16));
         aboutName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -969,9 +972,15 @@ public class PrefsActivity extends Activity {
     /** 版本与更新卡片的状态行 */
     private String updateStatus() {
         String skip = state.settings.updateSkip == null ? "" : state.settings.updateSkip.trim();
-        return "当前 v" + UpdateChecker.versionName(this) + "（versionCode " + UpdateChecker.versionCode(this) + "）"
+        String cur = UpdateChecker.versionName(this);
+        UpdateChecker.Release c = UpdateChecker.fromJson(state.settings.updateCache);
+        String line = "当前 v" + cur + "（versionCode " + UpdateChecker.versionCode(this) + "）"
                 + "\n上次检查：" + UpdateChecker.lastCheckText(state.settings.updateLastCheck)
                 + (skip.isEmpty() ? "" : " · 已跳过 v" + skip);
+        if (c != null && UpdateChecker.compare(c.version, cur) > 0 && !c.version.equals(skip)) {
+            line += "\n可更新：v" + c.version + (c.apkSize > 0 ? " · " + String.format(java.util.Locale.CHINA, "%.1f MB", c.apkSize / 1048576f) : "");
+        }
+        return line;
     }
 
     /**

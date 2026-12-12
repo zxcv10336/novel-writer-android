@@ -124,29 +124,57 @@ public class MainActivity extends Activity {
         // 新装且书架为空：如果「下载」里有备份，提示一键接上
         SeedRestore.offerDownloadBackup(this, state.books == null ? 0 : state.books.length);
 
-        // 启动时静默检查更新（每天最多一次，可在设置里关掉）
+        // 打开软件时提醒新版本（可在设置里关掉）
         maybeCheckUpdate();
     }
 
-    /** 后台查一次 GitHub 最新版本；有新版本且没被跳过才弹窗，其余情况不打扰 */
+    /**
+     * 打开软件时提醒新版本，逻辑分两步：
+     * 1）先用本地缓存判断——上次查到的版本比本机新、且没被跳过，就直接弹，不用等联网；
+     * 2）缓存超过 6 小时或还没有，再静默查一次 GitHub，结果写回缓存。
+     * 同一版本每天最多自动提醒一次，点过「以后再说 / 跳过此版本」当天就不再打扰；
+     * 设置页的手动检查不受这个限制。
+     */
     private void maybeCheckUpdate() {
         final AppState.Settings st = state.settings;
         if (!st.updateAuto) return;
         long now = System.currentTimeMillis();
-        if (st.updateLastCheck > 0 && st.updateLastCheck <= now
-                && now - st.updateLastCheck < 24L * 3600 * 1000) return;
+
+        UpdateChecker.Release cached = UpdateChecker.fromJson(st.updateCache);
+        if (cached != null) remindIfNewer(cached, st);
+
+        boolean fresh = st.updateCacheAt > 0 && st.updateCacheAt <= now
+                && now - st.updateCacheAt < 6L * 3600 * 1000;
+        if (fresh) return;
+
         UpdateChecker.check(this, (r, newer, err) -> {
-            if (isFinishing() || err != null || r == null) return;   // 静默失败，不打扰写作
+            if (err != null || r == null) return;   // 查不到就安静，不打扰写作
             runOnUiThread(() -> {
                 st.updateLastCheck = System.currentTimeMillis();
+                st.updateCache = UpdateChecker.toJson(r);
+                st.updateCacheAt = st.updateLastCheck;
                 state.save(MainActivity.this);
                 if (!newer) return;
-                String skip = st.updateSkip == null ? "" : st.updateSkip.trim();
-                if (r.version.equals(skip)) return;
-                AppLog.log(MainActivity.this, AppLog.SYS, "启动检查发现新版本 v" + r.version);
-                UpdateChecker.show(MainActivity.this, r, true);
+                remindIfNewer(r, st);
             });
         });
+    }
+
+    /** 有新版本且没被跳过就弹窗；同一版本当天已提醒过则跳过。返回是否弹了 */
+    private boolean remindIfNewer(UpdateChecker.Release r, AppState.Settings st) {
+        if (r == null || r.version == null || r.version.isEmpty()) return false;
+        if (UpdateChecker.compare(r.version, UpdateChecker.versionName(this)) <= 0) return false;
+        String skip = st.updateSkip == null ? "" : st.updateSkip.trim();
+        if (r.version.equals(skip)) return false;
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.CHINA)
+                .format(new java.util.Date());
+        String key = r.version + "@" + day;
+        if (key.equals(st.updatePromptKey)) return false;
+        st.updatePromptKey = key;
+        state.save(this);
+        AppLog.log(this, AppLog.SYS, "打开软件发现新版本 v" + r.version + "，自动提醒");
+        UpdateChecker.show(this, r, true);
+        return true;
     }
 
     @Override
