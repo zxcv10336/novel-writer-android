@@ -634,6 +634,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
+                {"v2.26", "软件设置的两处收尾。关注我的四个入口按各自的主色着色：酷安绿、微博橙、小红书红、邮箱黄，底色是主色淡淡一层、描边稍深、文字用主色，四块并排时一眼能分清。检查更新卡片里那个「发布页」按钮删掉了——它和按钮下方「检查更新」挤在一行，功能又与关于区的「源码与版本」重复；现在卡片里只留一个整行的「检查更新」，要看发布页点关于区的仓库入口即可。"},
                 {"v2.25", "更新包下载提速。以前是一条连接从头读到尾，GitHub 在国内常把单连接压在几十到一百多 KB/s，17 MB 的包要等好几分钟。现在：① 改成 6 条连接分段并行，各自用 Range 写自己的区间，最后正好拼成整包，单连接被限速时能叠出几倍速度；② 每条连接断了自动从断点续传，最多重试三次，弱网不至于从头再来；③ 直连前 6 秒平均低于 200 KB/s 就判定为慢，自动换加速线路重试，换线后仍会校验大小、包名与安装包签名，对不上照样拒装；④ 进度条旁边实时显示速度，卡住还是正常一眼能看出，标题下也标了分段数。安装包校验仍是大小、包名、签名三道，镜像与直连一视同仁。"},
                 {"v2.24", "打开软件时自动提醒新版本。以前启动检查是静默的，只有恰好撞上 24 小时窗口才会弹窗，用户经常看不到；现在改成：① 每次打开先用本地缓存判断——上次查到的版本比本机新、且没被跳过，就直接弹更新对话框，不联网也能提醒；② 缓存超过 6 小时或还没有，再在后台静默查一次 GitHub，结果写回缓存。同一版本每天最多自动提醒一次，点「以后再说」或「跳过此版本」当天就不再打扰，设置页的手动检查不受这个限制。软件设置的开关文案改为「打开软件时提醒新版本（每天最多一次）」，状态行会直接显示「可更新：vX.XX · 体积」，什么时候该升级一眼能看到。"},
                 {"v2.23", "两个更新弹窗统一成同一套外观，都是自绘的玻璃卡片，不再有系统白底弹窗混在里面。「发现新版本」重排了层级：顶部小标题配「最新」标签，版本号放大到 27sp，下面一行是当前版本 · 体积 · 发布日期，再用一条细分隔线接更新说明；说明超过一屏时自动变成可滚动区（最高 210dp），按钮改成一主两次——整行的「下载并安装」在上，下面并排「打开发布页」和「以后再说 / 跳过此版本」，不再三个按钮挤成一行。「正在下载」也从系统进度框换成自绘卡片：标题、版本号、安装包文件名、渐变进度条（底轨 + 双色填充）、左侧百分比右侧「已下载 / 总大小」，底部一个「取消下载」，点一下立即中断，断点不会留下半个包。顺带补上了兜底路径的信息缺口——走网页重定向取版本号时，现在会读 releases.atom 拿这个版本的更新说明和时间，再对拼出的直链发一次 HEAD 取体积，所以不会再出现「这个版本没有附更新说明」「大小未知」；说明里的 Markdown 记号也会先清理成纯文本再显示。"},
@@ -779,12 +780,14 @@ public class PrefsActivity extends Activity {
         box.addView(followHint, fhl2);
 
         // 依次尝试「直接唤起 App」的 scheme，全都不行再退回网页
+        // 每个入口用各自的主色：酷安绿、微博橙、小红书红、邮箱黄
         String[][] channels = {
                 {"酷安", "coolmarket://u/697912", "https://www.coolapk.com/u/697912"},
                 {"微博", "sinaweibo://userinfo?uid=7340282687", "https://weibo.com/u/7340282687"},
                 {"小红书", "xhsdiscover://", "https://xhslink.cn/o/AR2D6JvVwn2"},
                 {"邮箱", "mailto:1370773709@qq.com", "https://weibo.com/u/7340282687"}
         };
+        int[] channelColors = {0xFF0FB07A, 0xFFFF8200, 0xFFFF2B45, 0xFFE3A008};
         for (int r = 0; r < 2; r++) {
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
@@ -793,13 +796,18 @@ public class PrefsActivity extends Activity {
             box.addView(line, lineLp);
             for (int cIdx = 0; cIdx < 2; cIdx++) {
                 final String[] ch = channels[r * 2 + cIdx];
+                int brand = channelColors[r * 2 + cIdx];
                 TextView btn = new TextView(this);
                 btn.setText(ch[0]);
                 btn.setTextSize(sz(14));
-                btn.setTextColor(TEXT);
+                btn.setTextColor(brand);
                 btn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
                 btn.setGravity(Gravity.CENTER);
-                btn.setBackground(Theme.bg(this, CARD, Theme.R_MD, CARD));
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setColor(Theme.blend(CARD, brand, 0.14f));
+                bg.setCornerRadius(dp(Theme.R_MD));
+                bg.setStroke(dp(1), Theme.blend(CARD, brand, 0.40f));
+                btn.setBackground(bg);
                 LinearLayout.LayoutParams chLp2 = new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f);
                 if (cIdx == 1) chLp2.leftMargin = dp(10);
                 line.addView(btn, chLp2);
@@ -849,18 +857,6 @@ public class PrefsActivity extends Activity {
         upBtn.setStateListAnimator(null);
         upRow.addView(upBtn, new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f));
 
-        Button pageBtn = new Button(this);
-        pageBtn.setAllCaps(false);
-        pageBtn.setText("发布页");
-        pageBtn.setTextSize(sz(12));
-        pageBtn.setTextColor(ACCENT);
-        pageBtn.setBackground(rounded(CARD, Theme.R_MD, LINE));
-        pageBtn.setStateListAnimator(null);
-        pageBtn.setTag("keepStyle");
-        LinearLayout.LayoutParams pglp = new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f);
-        pglp.leftMargin = dp(8);
-        pageBtn.setOnClickListener(v -> UpdateChecker.openUrl(this, UpdateChecker.PAGE));
-        upRow.addView(pageBtn, pglp);
 
         LinearLayout autoRow = new LinearLayout(this);
         autoRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -945,7 +941,7 @@ public class PrefsActivity extends Activity {
         aboutRow.addView(aboutTextCol, atcl);
 
         TextView aboutName = new TextView(this);
-        aboutName.setText("小说写作助手 v2.25");
+        aboutName.setText("小说写作助手 v2.26");
         aboutName.setTextColor(TEXT);
         aboutName.setTextSize(sz(16));
         aboutName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);

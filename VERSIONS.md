@@ -10,13 +10,14 @@ v1.67 – v1.96 的更新说明仍保留在软件内「软件设置 → 更新�
 
 ## 关于签名
 
-- 仓库里的 **v1.97 – v2.25 全部同签**：统一用专属密钥（`CN=Novel Writer Personal`）重新签名，任意两版之间可以互相覆盖安装。
+- 仓库里的 **v1.97 – v2.26 全部同签**：统一用专属密钥（`CN=Novel Writer Personal`）重新签名，任意两版之间可以互相覆盖安装。
 - 例外只发生在手机本地：**v2.18 及更早的旧安装**当年用的是调试签名，装在手机上那份改不了，从它升级到新包会提示签名不一致，需要先备份、卸载、再装新包。
 
 ## 版本阶梯
 
 | 版本 | versionCode | 体积 | 说明 | 安装包 |
 | --- | --- | --- | --- | --- |
+| v2.26 | 127 | 17.25 MB | 关注入口上色、精简检查更新卡片 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.26) |
 | v2.25 | 126 | 17.25 MB | 更新包多线程下载 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.25) |
 | v2.24 | 125 | 17.23 MB | 打开软件自动提醒更新 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.24) |
 | v2.23 | 124 | 17.23 MB | 更新弹窗统一重绘 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.23) |
