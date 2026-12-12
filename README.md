@@ -106,15 +106,6 @@ cp keystore.properties.example keystore.properties
 
 没有 `seedkey.dat` 或没填口令时，该功能会提示「本构建未配置专属签名密钥」，其余功能不受影响。
 
-### 发布包与源码的差别
-
-Releases 里发布的 APK 由作者本地用专属密钥构建，**内含 `assets/seedkey.dat`**，所以装官方包就能直接使用「自带数据的安装包」。源码仓库不包含这个文件，照源码自己构建出来的是无密钥版本，该功能会提示未配置。
-
-需要知道的取舍：密钥放在 APK 里就能被提取，拿到它的人可以伪造出与本软件同签名的安装包。这是「不联网就能自己重签安装包」的代价；只从本仓库下载安装包更稳妥。
-
-> 签名实现是自己写的 APK Signature Scheme v2（`com.novel.writer.sign.ApkSigner`），不依赖 apksigner。
-> 换密钥意味着换签名，新旧包不能互相覆盖安装。
-
 ---
 
 ## 目录结构

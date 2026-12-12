@@ -12,17 +12,15 @@ v1.67 – v1.96 的更新说明仍保留在软件内「软件设置 → 更新�
 
 - **v1.97 – v2.18**：调试密钥签名，这几版之间可以互相覆盖。
 - **v2.19 起**：换成专属密钥（`CN=Novel Writer Personal`），与早期版本签名不同，跨这条线要卸载重装。
-- **v2.19 – v2.21** 是重新签过的公开构建：移除了内嵌的专属签名密钥，这几版的「自带数据的安装包」不可用。
-- **v2.22 起**，Release 附带的 APK 重新内嵌专属密钥（`assets/seedkey.dat`），「自带数据的安装包」可用；源码仓库始终不包含该文件。
 
 ## 版本阶梯
 
 | 版本 | versionCode | 体积 | 说明 | 安装包 |
 | --- | --- | --- | --- | --- |
-| v2.22 | 123 | 17.22 MB | 含内嵌密钥（自带数据包可用）· 精简更新卡片 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.22) |
-| v2.21 | 122 | 17.21 MB | 公开构建（无内嵌密钥）· 新增检查更新 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.21) |
-| v2.20 | 121 | 17.20 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.20) |
-| v2.19 | 120 | 17.14 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.19) |
+| v2.22 | 123 | 17.22 MB | 精简更新卡片 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.22) |
+| v2.21 | 122 | 17.21 MB | 新增检查更新 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.21) |
+| v2.20 | 121 | 17.20 MB | 文剧工坊并入 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.20) |
+| v2.19 | 120 | 17.08 MB | 自带数据的安装包 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.19) |
 | v2.18 | 119 | 17.12 MB | 含内置 Python | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.18) |
 | v2.17 | 118 | 17.10 MB | 含内置 Python | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.17) |
 | v2.16 | 117 | 17.10 MB | 含内置 Python | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.16) |
