@@ -219,8 +219,9 @@ public class UpdateChecker {
                 int j = xml.indexOf("</entry>", i);
                 if (j < 0) break;
                 String e = xml.substring(i, j);
-                String t = between(e, "<title>", "</title>").trim();
-                if (t.equals(tag) || t.equals("v" + tag) || ("v" + t).equals(tag)) {
+                // 标题是 Release 名称（可能带副标题），版本号要从 tag 链接里取
+                String href = between(e, "/releases/tag/", "\"");
+                if (href.equals(tag) || ("v" + href).equals(tag) || href.equals("v" + tag)) {
                     String content = between(e, "<content type=\"html\">", "</content>");
                     String up = between(e, "<updated>", "</updated>");
                     return new String[]{htmlToText(xmlUnescape(content)), up.trim()};
@@ -239,15 +240,17 @@ public class UpdateChecker {
         return s.substring(i + a.length(), j);
     }
 
-    /** HTML → 纯文本：换行、去标签、还原实体 */
+    /** HTML → 纯文本：先还原实体再拆标签，块级元素换成空行 */
     private static String htmlToText(String s) {
         if (s == null) return "";
-        s = s.replaceAll("(?i)<br\\s*/?>", "\n");
-        s = s.replaceAll("(?i)</p\\s*>", "\n\n");
-        s = s.replaceAll("(?i)</li\\s*>", "\n");
-        s = s.replaceAll("(?i)<li[^>]*>", "· ");
-        s = s.replaceAll("<[^>]+>", "");
         s = xmlUnescape(s);
+        s = s.replaceAll("(?i)<br\\s*/?>", "\n");
+        s = s.replaceAll("(?i)<li[^>]*>", "· ");
+        s = s.replaceAll("(?i)</li\\s*>", "\n");
+        s = s.replaceAll("(?i)<tr[^>]*>", "\n");
+        s = s.replaceAll("(?i)</(h[1-6]|p|div|ul|ol|blockquote|tr|table|pre)>", "\n\n");
+        s = s.replaceAll("<[^>]+>", "");
+        s = xmlUnescape(s);          // 正文里再嵌一层的实体
         s = s.replace('\u00a0', ' ');
         s = s.replaceAll("[ \\t]+\\n", "\n");
         s = s.replaceAll("\\n{3,}", "\n\n");
