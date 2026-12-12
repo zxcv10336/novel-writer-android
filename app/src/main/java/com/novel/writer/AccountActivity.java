@@ -804,7 +804,7 @@ public class AccountActivity extends Activity {
 
     private void buildFooter(LinearLayout box) {
         TextView f = new TextView(this);
-        f.setText("小说写作助手 v2.21 · 纯原生 · 本地数据库 + 第三方 AI 直连");
+        f.setText("小说写作助手 v2.22 · 纯原生 · 本地数据库 + 第三方 AI 直连");
         f.setTextSize(Theme.fs(9.5f));
         f.setTextColor(DIM);
         f.setGravity(Gravity.CENTER);

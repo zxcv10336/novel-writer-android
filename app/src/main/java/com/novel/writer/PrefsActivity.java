@@ -634,6 +634,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
+                {"v2.22", "设置页「版本与更新」精简：去掉检查更新卡片上的整段说明文字，只留标题、当前版本与上次检查、按钮和自动检查开关，页面更短。功能没有变化：还是读 GitHub Releases 比版本、可下载安装、可跳版本、可关自动检查。"},
                 {"v2.21", "新增「检查更新」，直接对着自己的 GitHub 仓库（zxcv10336/novel-writer-android）查版本，不经过任何中转服务。软件设置新增「版本与更新」卡片：显示当前版本、versionCode 与上次检查时间，点「检查更新」会读 Releases 接口取最新版，和本机版本按点分段比大小（2.21 > 2.20，2.9 < 2.10）；有新版本就弹出更新说明、体积和发布时间，可以直接「下载并安装」——下载带进度，落盘后先校验文件是有效 APK、包名确实是 com.novel.writer、大小与发布信息一致，任一项不对就拒绝安装并说明原因，通过后交给系统安装器，同时往「下载」复制一份兜底；也可以「打开发布页」自己下。启动时会静默检查，每天最多一次，查不到不打扰，可在设置里关掉，也能对某个版本点「跳过此版本」，之后不再为它弹窗，手动检查时会自动解除跳过。自检从 11 组扩到 12 组，新增「更新通道」：真发一次 GitHub 请求，报耗时、最新版本、安装包名与体积，核对直链是否走 GitHub HTTPS，并判断当前版本是否已是最新；断网或接口限流时只提示不影响写作。关于页补了源码与版本的入口。顺手把设置页里重复出现的两张自检卡合并成一张——以前一张是旧的内联检测、一张是全功能自检，现在只留后者，入口不再重复。"},
                 {"v2.20", "把「文剧工坊」整套搬进来，写作和影视化在同一个软件里打通：首页创作工具新增「文剧工坊」，导入 TXT（UTF-8/GBK 自动识别）或从「我的作品」一键把写好的书送过来；解析是本地规则引擎，抽章节、人物、地点、场景与对白，断网也能用。短剧分镜按场景出表——镜号、景别、画面、台词、时长、视频提示词，可让 AI 按摄影指导口径逐场重写画面，导出 Markdown / JSON / 纯文本。互动剧把前八章折成场景主线 + 交谈/细节分支 + 三个结局，带好感与线索数值、每步自动存档、三种结局各自收束；每个节点都有画面，可程序化插画也可按提示词生图。AI 统一走已在「AI 设置」里配好的接口，生图模型单独一栏。示例小说《雨夜客栈》已内置，装完点开就能看到一条完整链路。"},
                 {"v2.19", "新增「自带数据的安装包」，备份与恢复多了第三条路，而且这次是软件自己干的：软件设置 → 生成自带数据的安装包，点一下会先做一份完整备份，再把这份备份塞进当前安装包的 assets/seed/backup.zip，然后用自己的专属密钥重新签名、写进「下载」并直接交给系统安装。装在别的手机上，第一次打开在登录判断之前就把数据导进去，账号、作品、对话、拆书结果、Skill（含脚本与素材）、AI 配置、主题壁纸全部接上，不用选文件。为这件事单独生成了一把 4096 位 RSA 专属密钥并长期固定，以后每个版本都用它签；签名是软件内自己实现的 APK Signature Scheme v2（重打包 + 分块摘要 + 签名块），不依赖 apksigner。原来的 zip 备份/恢复、装完弹一键恢复都保留。注意：密钥换了，v2.18 及以前装的版本与本包签名不同，覆盖安装会提示签名不一致，需先备份、卸载旧版、再装新包、打开后数据自动接回。"},
@@ -821,23 +822,13 @@ public class PrefsActivity extends Activity {
         upTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         upCard.addView(upTitle);
 
-        TextView upDesc = new TextView(this);
-        upDesc.setText("直接读 GitHub 仓库的 Releases（" + UpdateChecker.REPO + "），不经过任何中转。"
-                + "有新版本会给出更新说明与体积，可一键下载安装；下载完会校验文件与包名，对不上就拒绝安装。");
-        upDesc.setTextColor(SUB);
-        upDesc.setTextSize(sz(11));
-        upDesc.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams updlp = new LinearLayout.LayoutParams(-1, -2);
-        updlp.topMargin = dp(4);
-        upCard.addView(upDesc, updlp);
-
         final TextView upNow = new TextView(this);
         upNow.setText(updateStatus());
         upNow.setTextColor(SUB);
         upNow.setTextSize(sz(10.5f));
         upNow.setLineSpacing(dp(2), 1f);
         LinearLayout.LayoutParams upnlp = new LinearLayout.LayoutParams(-1, -2);
-        upnlp.topMargin = dp(8);
+        upnlp.topMargin = dp(6);
         upCard.addView(upNow, upnlp);
 
         LinearLayout upRow = new LinearLayout(this);
@@ -949,7 +940,7 @@ public class PrefsActivity extends Activity {
         aboutRow.addView(aboutTextCol, atcl);
 
         TextView aboutName = new TextView(this);
-        aboutName.setText("小说写作助手 v2.21");
+        aboutName.setText("小说写作助手 v2.22");
         aboutName.setTextColor(TEXT);
         aboutName.setTextSize(sz(16));
         aboutName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);

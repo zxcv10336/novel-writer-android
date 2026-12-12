@@ -39,8 +39,8 @@ android {
         applicationId "com.novel.writer"
         minSdk 24
         targetSdk 34
-        versionCode 122
-        versionName "2.21"
+        versionCode 123
+        versionName "2.22"
 
         ndk {
             // 只为常见手机架构打包内置 Python，控制体积

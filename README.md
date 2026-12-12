@@ -170,7 +170,7 @@ app/src/main/java/com/novel/writer/
 每个版本都有独立的 Release 和可安装的 APK，完整阶梯见 [VERSIONS.md](VERSIONS.md)。
 最新版：<https://github.com/zxcv10336/novel-writer-android/releases/latest>
 
-仓库里是 v2.21 的源码；v1.97 之前的安装包已不存在，无法补档。
+仓库里是 v2.22 的源码；v1.97 之前的安装包已不存在，无法补档。
 
 ## 反馈
 

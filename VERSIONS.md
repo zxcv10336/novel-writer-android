@@ -18,6 +18,7 @@ v1.67 – v1.96 的更新说明仍保留在软件内「软件设置 → 更新�
 
 | 版本 | versionCode | 体积 | 说明 | 安装包 |
 | --- | --- | --- | --- | --- |
+| v2.22 | 123 | 17.21 MB | 公开构建（无内嵌密钥）· 精简更新卡片 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.22) |
 | v2.21 | 122 | 17.21 MB | 公开构建（无内嵌密钥）· 新增检查更新 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.21) |
 | v2.20 | 121 | 17.20 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.20) |
 | v2.19 | 120 | 17.14 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.19) |
