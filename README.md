@@ -169,6 +169,8 @@ app/src/main/java/com/novel/writer/
 
 仓库里是 v2.22 的源码；v1.97 之前的安装包已不存在，无法补档。
 
+所有 Release 的 APK 已统一用同一把专属密钥重新签名，任意两版之间可以直接覆盖安装；v2.18 及更早的**旧安装**（当年是调试签名）升级时仍需先卸载一次。
+
 ## 反馈
 
 提 Issue：<https://github.com/zxcv10336/novel-writer-android/issues>
