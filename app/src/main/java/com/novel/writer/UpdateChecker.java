@@ -5,6 +5,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.Signature;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -28,8 +29,15 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 检查更新：直接读自己 GitHub 仓库的 Releases，不经过任何中转服务。
@@ -375,39 +383,245 @@ public class UpdateChecker {
         t.start();
     }
 
-    // ================= 下载 =================
+    // ================= 下载（多线程分段 + 线路兜底） =================
+
+    /** 本软件的签名证书指纹：下载回来的包装之前先对一遍，防止被换包 */
+    private static final String CERT_SHA256 = "1283f27a75eea8abe328d449037ddea5dccb75cb2e82f1796cb22ba7f871655a";
+    /** 分段数：GitHub 单连接常被限速，多开几条能叠加速度 */
+    private static final int SEGMENTS = 6;
+    /** 直连 6 秒内平均低于这个速度就判定为慢，换加速线路（200 KB/s 以下下完要一分多钟） */
+    private static final long SLOW_BPS = 200 * 1024;
+    private static final long SPEED_WINDOW = 6000;
+
+    /** 这条线路太慢，值得换一条 */
+    private static class SlowLine extends Exception {
+        SlowLine(String m) { super(m); }
+    }
+
+    /** 用户点了取消 */
+    private static class Cancelled extends Exception {
+        Cancelled() { super("已取消下载"); }
+    }
 
     public static File download(Context ctx, Release r, Progress p, Download dl) throws Exception {
         File dir = new File(ctx.getExternalFilesDir(null), "update");
         if (!dir.exists() && !dir.mkdirs()) throw new Exception("无法创建下载目录");
         File out = new File(dir, r.apkName.isEmpty() ? "NovelWriter-v" + r.version + ".apk" : r.apkName);
-        if (out.exists() && r.apkSize > 0 && out.length() == r.apkSize) return out;   // 下过了，直接用
+        if (out.exists() && r.apkSize > 0 && out.length() == r.apkSize && okApk(ctx, out).isEmpty()) {
+            return out;   // 下过了，直接用
+        }
+        if (out.exists()) out.delete();
 
+        // 直连优先；慢或失败才走镜像。镜像拿到的包同样要过大小、包名、签名三道校验。
+        String[] lines = new String[]{
+                r.apkUrl,
+                "https://gh-proxy.com/" + r.apkUrl,
+                "https://ghfast.top/" + r.apkUrl,
+                "https://gh-proxy.org/" + r.apkUrl
+        };
+        Exception last = null;
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (line == null || line.isEmpty()) continue;
+            if (dl != null && dl.cancelled) throw new Exception("已取消下载");
+            try {
+                runLine(ctx, line, out, r, p, dl, i == 0);
+                if (r.apkSize > 0 && out.length() != r.apkSize) {
+                    long got = out.length();
+                    out.delete();
+                    throw new Exception("文件大小对不上（应为 " + r.apkSize + " 字节，实际 " + got + "）");
+                }
+                String bad = okApk(ctx, out);
+                if (!bad.isEmpty()) {
+                    out.delete();
+                    throw new Exception(bad);
+                }
+                AppLog.log(ctx, AppLog.SYS, "更新包下载完成：" + out.getName() + " · "
+                        + (out.length() / 1048576) + " MB · 线路" + (i + 1));
+                return out;
+            } catch (Cancelled ce) {
+                out.delete();
+                throw new Exception("已取消下载");
+            } catch (SlowLine sl) {
+                out.delete();
+                last = sl;
+                AppLog.log(ctx, AppLog.SYS, "直连下载偏慢，换加速线路重试");
+            } catch (Exception e) {
+                out.delete();
+                if (dl != null && dl.cancelled) throw new Exception("已取消下载");
+                last = e;
+                if (i < lines.length - 1) {
+                    AppLog.log(ctx, AppLog.SYS, "线路" + (i + 1) + "下载失败，换下一条：" + e.getMessage());
+                }
+            }
+        }
+        throw last != null ? last : new Exception("下载失败，请检查网络");
+    }
+
+    /** 一条线路：先探一次拿大小与是否支持分段，再决定多线程还是单线程 */
+    private static void runLine(Context ctx, String url, File out, Release r, Progress p, Download dl, boolean direct) throws Exception {
+        long[] pr = probe(url);
+        long total = pr[0] > 0 ? pr[0] : r.apkSize;
+        if (total <= 0) throw new Exception("拿不到安装包大小");
+        if (pr[1] == 1 && total > 3L * 1024 * 1024) {
+            try {
+                segments(url, out, total, p, dl, direct);
+                return;
+            } catch (Cancelled ce) {
+                throw ce;
+            } catch (SlowLine sl) {
+                throw sl;
+            } catch (Exception e) {
+                // 分段被服务器或中间层拦了，同一条线路退回单连接再试一次
+                AppLog.log(ctx, AppLog.SYS, "分段下载不可用，改单连接：" + e.getMessage());
+                if (dl != null && dl.cancelled) throw new Exception("已取消下载");
+            }
+        }
+        single(url, out, total, p, dl, direct);
+    }
+
+    /** 多线程分段：每条连接各写自己的区间，写完正好拼成整包 */
+    private static void segments(final String url, final File out, final long total,
+                                 final Progress p, final Download dl, final boolean direct) throws Exception {
+        RandomAccessFile raf = new RandomAccessFile(out, "rw");
+        raf.setLength(total);
+        raf.close();
+
+        final int n = (int) Math.min(SEGMENTS, Math.max(2, total / (2L * 1024 * 1024)));
+        final long seg = total / n;
+        final AtomicLong done = new AtomicLong(0);
+        final AtomicBoolean abort = new AtomicBoolean(false);
+        final Exception[] firstErr = new Exception[1];
+        final ExecutorService pool = Executors.newFixedThreadPool(n);
+        final CountDownLatch latch = new CountDownLatch(n);
+
+        for (int i = 0; i < n; i++) {
+            final long s = i * seg;
+            final long e = (i == n - 1) ? total - 1 : s + seg - 1;
+            pool.execute(new Runnable() {
+                @Override public void run() {
+                    try {
+                        range(url, out, s, e, done, abort, dl, p, total);
+                    } catch (Exception ex) {
+                        synchronized (firstErr) {
+                            if (firstErr[0] == null) firstErr[0] = ex;
+                        }
+                        abort.set(true);
+                    } finally {
+                        latch.countDown();
+                    }
+                }
+            });
+        }
+
+        long t0 = System.currentTimeMillis();
+        boolean cancelled = false, slow = false;
+        while (true) {
+            boolean finished = latch.await(300, TimeUnit.MILLISECONDS);
+            if (finished) break;
+            if (dl != null && dl.cancelled) {
+                cancelled = true;
+                abort.set(true);
+                latch.await(3, TimeUnit.SECONDS);
+                break;
+            }
+            long el = System.currentTimeMillis() - t0;
+            if (direct && el > SPEED_WINDOW && done.get() < SLOW_BPS * el / 1000) {
+                slow = true;
+                abort.set(true);
+                latch.await(3, TimeUnit.SECONDS);
+                break;
+            }
+        }
+        pool.shutdownNow();
+
+        if (cancelled) { out.delete(); throw new Cancelled(); }
+        if (slow) { out.delete(); throw new SlowLine("直连速度低于 90 KB/s"); }
+        if (firstErr[0] != null) { out.delete(); throw firstErr[0]; }
+        if (out.length() != total) { out.delete(); throw new Exception("下载的文件不完整，请重试"); }
+    }
+
+    /** 单条连接，只写 [start, end] 这段；断了自动从断点续，最多三次 */
+    private static void range(String url, File out, long start, long end, AtomicLong done,
+                              AtomicBoolean abort, Download dl, Progress p, long total) throws Exception {
+        long got = 0;
+        int tries = 0;
+        while (true) {
+            HttpURLConnection c = null;
+            RandomAccessFile raf = null;
+            InputStream in = null;
+            long from = start + got;
+            try {
+                c = (HttpURLConnection) new URL(url).openConnection();
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(20000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent", UA);
+                c.setRequestProperty("Range", "bytes=" + from + "-" + end);
+                int code = c.getResponseCode();
+                if (code == 200) throw new Exception("服务器不支持分段");
+                if (code != 206) throw new Exception("HTTP " + code);
+                in = new java.io.BufferedInputStream(c.getInputStream(), 128 * 1024);
+                raf = new RandomAccessFile(out, "rw");
+                raf.seek(from);
+                byte[] buf = new byte[128 * 1024];
+                int k, lastPc = -1;
+                while ((k = in.read(buf)) > 0) {
+                    if (abort.get()) throw new Exception("已中止");
+                    if (dl != null && dl.cancelled) throw new Cancelled();
+                    raf.write(buf, 0, k);
+                    got += k;
+                    long d = done.addAndGet(k);
+                    if (p != null) {
+                        int pc = (int) (d * 100 / total);
+                        if (pc != lastPc) { lastPc = pc; p.onProgress(pc, d, total); }
+                    }
+                }
+                if (start + got > end) return;
+                throw new Exception("连接提前结束");
+            } catch (Cancelled ce) {
+                throw ce;
+            } catch (Exception e) {
+                if (abort.get() || (dl != null && dl.cancelled)) throw e;
+                if (++tries >= 3) throw e;
+                Thread.sleep(400L * tries);
+            } finally {
+                try { if (in != null) in.close(); } catch (Exception e) { }
+                try { if (raf != null) raf.close(); } catch (Exception e) { }
+                if (c != null) c.disconnect();
+            }
+        }
+    }
+
+    /** 分段不可用时的整包下载 */
+    private static void single(String url, File out, long total, Progress p, Download dl, boolean direct) throws Exception {
         HttpURLConnection c = null;
         InputStream in = null;
-        FileOutputStream fos = null;
+        java.io.OutputStream fos = null;
         try {
-            c = (HttpURLConnection) new URL(r.apkUrl).openConnection();
+            c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(10000);
             c.setReadTimeout(20000);
-            c.setRequestProperty("User-Agent", UA);
             c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", UA);
             int code = c.getResponseCode();
-            if (code != 200) throw new Exception("下载失败：HTTP " + code);
-            long total = c.getContentLength();
-            if (total <= 0) total = r.apkSize;
-            in = c.getInputStream();
-            fos = new FileOutputStream(out, false);
-            byte[] buf = new byte[64 * 1024];
-            long done = 0;
-            int n, last = -1;
-            while ((n = in.read(buf)) > 0) {
-                if (dl != null && dl.cancelled) throw new Exception("已取消下载");
-                fos.write(buf, 0, n);
-                done += n;
-                if (total > 0) {
+            if (code != 200 && code != 206) throw new Exception("下载失败：HTTP " + code);
+            in = new java.io.BufferedInputStream(c.getInputStream(), 128 * 1024);
+            fos = new java.io.BufferedOutputStream(new FileOutputStream(out, false), 128 * 1024);
+            byte[] buf = new byte[128 * 1024];
+            long done = 0, t0 = System.currentTimeMillis();
+            int k, lastPc = -1;
+            while ((k = in.read(buf)) > 0) {
+                if (dl != null && dl.cancelled) throw new Cancelled();
+                fos.write(buf, 0, k);
+                done += k;
+                long el = System.currentTimeMillis() - t0;
+                if (direct && el > SPEED_WINDOW && done < SLOW_BPS * el / 1000) {
+                    throw new SlowLine("直连速度低于 90 KB/s");
+                }
+                if (p != null) {
                     int pc = (int) (done * 100 / total);
-                    if (pc != last) { last = pc; if (p != null) p.onProgress(pc, done, total); }
+                    if (pc != lastPc) { lastPc = pc; p.onProgress(pc, done, total); }
                 }
             }
             fos.flush();
@@ -416,26 +630,74 @@ public class UpdateChecker {
             try { if (in != null) in.close(); } catch (Exception e) { }
             if (c != null) c.disconnect();
         }
+        if (out.length() != total) throw new Exception("下载的文件不完整，请重试");
+    }
 
-        if (dl != null && dl.cancelled) { out.delete(); throw new Exception("已取消下载"); }
-        if (!out.exists() || out.length() < 1024 * 1024) {
-            if (out.exists()) out.delete();
-            throw new Exception("下载的文件不完整，请重试");
+    /** 探一次：{总大小, 是否支持分段} */
+    private static long[] probe(String url) {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            c.setInstanceFollowRedirects(true);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Range", "bytes=0-1");
+            int code = c.getResponseCode();
+            String cr = c.getHeaderField("Content-Range");
+            long total = 0;
+            if (cr != null && cr.indexOf('/') >= 0) {
+                try { total = Long.parseLong(cr.substring(cr.lastIndexOf('/') + 1).trim()); } catch (Exception ignore) { }
+            }
+            if (total <= 0) total = c.getContentLength();
+            return new long[]{total, code == 206 ? 1 : 0};
+        } catch (Exception e) {
+            return new long[]{0, 0};
+        } finally {
+            if (c != null) c.disconnect();
         }
-        if (r.apkSize > 0 && out.length() != r.apkSize) {
-            long got = out.length();
-            out.delete();
-            throw new Exception("文件大小对不上（应为 " + r.apkSize + " 字节，实际 " + got + "）");
-        }
+    }
 
-        // 校验：是不是 APK、包名对不对。防止下到别的文件或改包。
-        PackageInfo pi = ctx.getPackageManager().getPackageArchiveInfo(out.getAbsolutePath(), 0);
-        if (pi == null) throw new Exception("下载的文件不是有效 APK");
+    /** 是不是本软件的合法包；返回空串表示通过，否则是原因 */
+    private static String okApk(Context ctx, File f) {
+        if (f == null || !f.exists()) return "文件不存在";
+        if (f.length() < 1024 * 1024) return "下载的文件不完整，请重试";
+        PackageInfo pi = ctx.getPackageManager().getPackageArchiveInfo(f.getAbsolutePath(), 0);
+        if (pi == null) return "下载的文件不是有效 APK";
         if (!ctx.getPackageName().equals(pi.packageName)) {
-            throw new Exception("下载的 APK 包名是 " + pi.packageName + "，不是本软件，已拒绝安装");
+            return "下载的 APK 包名是 " + pi.packageName + "，不是本软件，已拒绝安装";
         }
-        AppLog.log(ctx, AppLog.SYS, "更新包下载完成：" + out.getName() + " · " + (out.length() / 1048576) + " MB");
-        return out;
+        String cert = signerSha256(ctx, f);
+        if (!cert.isEmpty() && !CERT_SHA256.equalsIgnoreCase(cert)) {
+            return "安装包的签名与本软件不一致，已拒绝安装";
+        }
+        return "";
+    }
+
+    /** 取 APK 里第一个签名证书的 SHA-256；读不到返回空串 */
+    private static String signerSha256(Context ctx, File apk) {
+        try {
+            PackageInfo pi;
+            Signature[] arr;
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                pi = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),
+                        android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES);
+                if (pi == null || pi.signingInfo == null) return "";
+                arr = pi.signingInfo.getApkContentsSigners();
+            } else {
+                pi = ctx.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(),
+                        android.content.pm.PackageManager.GET_SIGNATURES);
+                if (pi == null) return "";
+                arr = pi.signatures;
+            }
+            if (arr == null || arr.length == 0) return "";
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(arr[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "";
+        }
     }
 
     /** 下载 + 自绘进度弹窗 + 交给系统安装器（PackageInstaller，不用 FileProvider） */
@@ -460,6 +722,11 @@ public class UpdateChecker {
         flp.topMargin = dp(a, 10);
         box.addView(file, flp);
 
+        TextView hint = tv(a, "多线程分段下载，速度偏慢会自动换线路", 10.5f, Theme.sub(), false);
+        LinearLayout.LayoutParams hlp = lp();
+        hlp.topMargin = dp(a, 4);
+        box.addView(hint, hlp);
+
         // 进度条：底轨 + 渐变进度
         FrameLayout trackBox = new FrameLayout(a);
         LinearLayout.LayoutParams tlp = lp();
@@ -481,6 +748,7 @@ public class UpdateChecker {
         box.addView(trackBox, tlp);
 
         final TextView left = tv(a, "0%", 11.5f, Theme.sub(), false);
+        final long[] spdT = {0}, spdB = {0};
         final TextView right = tv(a, sizeText(0, r.apkSize), 11.5f, Theme.sub(), false);
         LinearLayout nums = new LinearLayout(a);
         nums.setOrientation(LinearLayout.HORIZONTAL);
@@ -520,7 +788,15 @@ public class UpdateChecker {
                                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
                                     lp.width = (int) (w * percent / 100f);
                                     bar.setLayoutParams(lp);
-                                    left.setText(percent + "%");
+                                    long nowT = System.currentTimeMillis();
+                                    String spd = "";
+                                    if (spdT[0] > 0 && nowT > spdT[0] && done > spdB[0]) {
+                                        spd = String.format(" · %.1f MB/s",
+                                                (done - spdB[0]) / 1048576f / ((nowT - spdT[0]) / 1000f));
+                                    }
+                                    spdT[0] = nowT;
+                                    spdB[0] = done;
+                                    left.setText(percent + "%" + spd);
                                     right.setText(sizeText(done, total));
                                 }
                             });
