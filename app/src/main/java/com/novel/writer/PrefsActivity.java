@@ -538,35 +538,40 @@ public class PrefsActivity extends Activity {
 
         // ============ 全功能自检 ============
         box.addView(sectionTitle("全功能自检", true));
-        TextView checkHint = new TextView(this);
-        checkHint.setText("覆盖每一个角落：存档、数据库、日志、AI 配置、网络、主题壁纸、投稿规则、作品与拆书图谱、成长统计、文剧工坊（解析/分镜/互动剧真跑一遍）、更新通道（真请求 GitHub）。逐项自检并给出结论，结果同时写入日志供定位。");
-        checkHint.setTextColor(SUB);
-        checkHint.setTextSize(sz(12));
-        checkHint.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams chl = new LinearLayout.LayoutParams(-1, -2);
-        chl.topMargin = dp(4);
-        box.addView(checkHint, chl);
+        LinearLayout scCard = new LinearLayout(this);
+        scCard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(-1, -2);
+        sclp.topMargin = dp(18);
+        scCard.setBackground(rounded(CARD, Theme.R_LG, LINE));
+        scCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        box.addView(scCard, sclp);
 
-        final Button checkBtn = new Button(this);
-        checkBtn.setText("开始全功能自检");
-        checkBtn.setTextColor(DARK);
-        checkBtn.setTextSize(sz(13));
-        checkBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        checkBtn.setBackground(rounded(ACCENT, dp(9), ACCENT));
-        LinearLayout.LayoutParams cbl = new LinearLayout.LayoutParams(-1, -2);
-        cbl.topMargin = dp(10);
-        box.addView(checkBtn, cbl);
+        TextView scTitle = new TextView(this);
+        scTitle.setText("全功能自检");
+        scTitle.setTextColor(TEXT);
+        scTitle.setTextSize(sz(14.5f));
+        scTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        scCard.addView(scTitle);
 
-        final TextView checkBox = new TextView(this);
-        checkBox.setText("点击上方按钮，逐项自检并给出结果。");
-        checkBox.setTextColor(SUB);
-        checkBox.setTextSize(sz(12));
-        checkBox.setLineSpacing(dp(3), 1f);
-        LinearLayout.LayoutParams cxl = new LinearLayout.LayoutParams(-1, -2);
-        cxl.topMargin = dp(8);
-        box.addView(checkBox, cxl);
+        TextView scDesc = new TextView(this);
+        scDesc.setText("把软件自身跑一遍，12 组：运行环境、数据库读写、存储、网络与 TLS、AI 真实请求、规则注入、Skill 自动化、书架数据、日志与反馈、文剧工坊（解析/分镜/互动剧真跑一遍）、核心模块加载、更新通道（真请求 GitHub）。哪里不正常，直接给原因。");
+        scDesc.setTextColor(SUB);
+        scDesc.setTextSize(sz(11));
+        LinearLayout.LayoutParams sdlp = new LinearLayout.LayoutParams(-1, -2);
+        sdlp.topMargin = dp(4);
+        scCard.addView(scDesc, sdlp);
 
-        checkBtn.setOnClickListener(v -> runSelfCheck(checkBtn, checkBox));
+        Button scBtn = new Button(this);
+        scBtn.setAllCaps(false);
+        scBtn.setText("开始自检");
+        scBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        scBtn.setTextColor(0xFFFFFFFF);
+        scBtn.setBackground(Theme.grad(this, Theme.R_MD, 0));
+        scBtn.setStateListAnimator(null);
+        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(-1, dp(Theme.H_BTN));
+        sblp.topMargin = dp(10);
+        scCard.addView(scBtn, sblp);
+        scBtn.setOnClickListener(v -> openSelfCheck());
 
         // ============ 操作与运行日志（后台全量记录，界面隐藏，可导出 TXT） ============
         box.addView(sectionTitle("操作与运行日志", true));
@@ -629,7 +634,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
-                {"v2.21", "新增「检查更新」，直接对着自己的 GitHub 仓库（zxcv10336/novel-writer-android）查版本，不经过任何中转服务。软件设置新增「版本与更新」卡片：显示当前版本、versionCode 与上次检查时间，点「检查更新」会读 Releases 接口取最新版，和本机版本按点分段比大小（2.21 > 2.20，2.9 < 2.10）；有新版本就弹出更新说明、体积和发布时间，可以直接「下载并安装」——下载带进度，落盘后先校验文件是有效 APK、包名确实是 com.novel.writer、大小与发布信息一致，任一项不对就拒绝安装并说明原因，通过后交给系统安装器，同时往「下载」复制一份兜底；也可以「打开发布页」自己下。启动时会静默检查，每天最多一次，查不到不打扰，可在设置里关掉，也能对某个版本点「跳过此版本」，之后不再为它弹窗，手动检查时会自动解除跳过。自检从 11 组扩到 12 组，新增「更新通道」：真发一次 GitHub 请求，报耗时、最新版本、安装包名与体积，核对直链是否走 GitHub HTTPS，并判断当前版本是否已是最新；断网或接口限流时只提示不影响写作。关于页补了源码与版本的入口。"},
+                {"v2.21", "新增「检查更新」，直接对着自己的 GitHub 仓库（zxcv10336/novel-writer-android）查版本，不经过任何中转服务。软件设置新增「版本与更新」卡片：显示当前版本、versionCode 与上次检查时间，点「检查更新」会读 Releases 接口取最新版，和本机版本按点分段比大小（2.21 > 2.20，2.9 < 2.10）；有新版本就弹出更新说明、体积和发布时间，可以直接「下载并安装」——下载带进度，落盘后先校验文件是有效 APK、包名确实是 com.novel.writer、大小与发布信息一致，任一项不对就拒绝安装并说明原因，通过后交给系统安装器，同时往「下载」复制一份兜底；也可以「打开发布页」自己下。启动时会静默检查，每天最多一次，查不到不打扰，可在设置里关掉，也能对某个版本点「跳过此版本」，之后不再为它弹窗，手动检查时会自动解除跳过。自检从 11 组扩到 12 组，新增「更新通道」：真发一次 GitHub 请求，报耗时、最新版本、安装包名与体积，核对直链是否走 GitHub HTTPS，并判断当前版本是否已是最新；断网或接口限流时只提示不影响写作。关于页补了源码与版本的入口。顺手把设置页里重复出现的两张自检卡合并成一张——以前一张是旧的内联检测、一张是全功能自检，现在只留后者，入口不再重复。"},
                 {"v2.20", "把「文剧工坊」整套搬进来，写作和影视化在同一个软件里打通：首页创作工具新增「文剧工坊」，导入 TXT（UTF-8/GBK 自动识别）或从「我的作品」一键把写好的书送过来；解析是本地规则引擎，抽章节、人物、地点、场景与对白，断网也能用。短剧分镜按场景出表——镜号、景别、画面、台词、时长、视频提示词，可让 AI 按摄影指导口径逐场重写画面，导出 Markdown / JSON / 纯文本。互动剧把前八章折成场景主线 + 交谈/细节分支 + 三个结局，带好感与线索数值、每步自动存档、三种结局各自收束；每个节点都有画面，可程序化插画也可按提示词生图。AI 统一走已在「AI 设置」里配好的接口，生图模型单独一栏。示例小说《雨夜客栈》已内置，装完点开就能看到一条完整链路。"},
                 {"v2.19", "新增「自带数据的安装包」，备份与恢复多了第三条路，而且这次是软件自己干的：软件设置 → 生成自带数据的安装包，点一下会先做一份完整备份，再把这份备份塞进当前安装包的 assets/seed/backup.zip，然后用自己的专属密钥重新签名、写进「下载」并直接交给系统安装。装在别的手机上，第一次打开在登录判断之前就把数据导进去，账号、作品、对话、拆书结果、Skill（含脚本与素材）、AI 配置、主题壁纸全部接上，不用选文件。为这件事单独生成了一把 4096 位 RSA 专属密钥并长期固定，以后每个版本都用它签；签名是软件内自己实现的 APK Signature Scheme v2（重打包 + 分块摘要 + 签名块），不依赖 apksigner。原来的 zip 备份/恢复、装完弹一键恢复都保留。注意：密钥换了，v2.18 及以前装的版本与本包签名不同，覆盖安装会提示签名不一致，需先备份、卸载旧版、再装新包、打开后数据自动接回。"},
                 {"v2.18", "备份恢复加了第二条路：装完即用。① 安装包里带数据——把备份 zip 放进 assets/seed/backup.zip 再打包，APK 本身携带全部数据，首次启动在最前面（登录判断之前）自动导入，导入完自动重启，账号也一起回来，不需要选文件；② 安装包没带数据时，首次启动若书架为空且「下载/小说写作助手备份」里有备份，会弹一次「发现之前的备份 · 一键恢复」，装完点一下就能接上。两条都只在数据为空或首次启动时触发，不会覆盖正在用的数据；软件设置里还加了「从『下载』里的备份恢复」，可列出最近 8 份备份按时间选。备份与恢复的实现也拆开了：restore 支持 Uri、本地文件、输入流三种来源，共用同一套校验与写回流程。"},
@@ -798,42 +803,6 @@ public class PrefsActivity extends Activity {
                 btn.setOnClickListener(v -> openChannel(ch[0], ch[1], ch[2]));
             }
         }
-
-        // ============ 全功能自检 ============
-        LinearLayout scCard = new LinearLayout(this);
-        scCard.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(-1, -2);
-        sclp.topMargin = dp(18);
-        scCard.setBackground(rounded(CARD, Theme.R_LG, LINE));
-        scCard.setPadding(dp(16), dp(14), dp(16), dp(14));
-        box.addView(scCard, sclp);
-
-        TextView scTitle = new TextView(this);
-        scTitle.setText("全功能自检");
-        scTitle.setTextColor(TEXT);
-        scTitle.setTextSize(sz(14.5f));
-        scTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        scCard.addView(scTitle);
-
-        TextView scDesc = new TextView(this);
-        scDesc.setText("把软件自身跑一遍：环境、数据库读写、存储、网络与 TLS、AI 真实请求、规则注入、Skill 自动化、书架数据、反馈通道、核心模块加载。哪里不正常，直接给原因。");
-        scDesc.setTextColor(SUB);
-        scDesc.setTextSize(sz(11));
-        LinearLayout.LayoutParams sdlp = new LinearLayout.LayoutParams(-1, -2);
-        sdlp.topMargin = dp(4);
-        scCard.addView(scDesc, sdlp);
-
-        Button scBtn = new Button(this);
-        scBtn.setAllCaps(false);
-        scBtn.setText("开始自检");
-        scBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        scBtn.setTextColor(0xFFFFFFFF);
-        scBtn.setBackground(Theme.grad(this, Theme.R_MD, 0));
-        scBtn.setStateListAnimator(null);
-        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(-1, dp(Theme.H_BTN));
-        sblp.topMargin = dp(10);
-        scCard.addView(scBtn, sblp);
-        scBtn.setOnClickListener(v -> openSelfCheck());
 
         // ============ 版本与更新 ============
         box.addView(sectionTitle("版本与更新", true));
@@ -1048,95 +1017,6 @@ public class PrefsActivity extends Activity {
             AppLog.log(this, AppLog.UI, "打开「" + name + "」网页失败：" + e2);
             Toast.makeText(this, "没有找到能打开「" + name + "」的应用", Toast.LENGTH_SHORT).show();
         }
-    }
-
-    /** 全功能自检：后台逐项检测，主线程汇报结果，结果同时写入日志 */
-    private void runSelfCheck(final Button btn, final TextView box) {
-        btn.setEnabled(false);
-        btn.setText("自检中…");
-        box.setTextColor(SUB);
-        box.setText("开始全功能自检…");
-        Thread t = new Thread(new Runnable() {
-            @Override public void run() {
-                final StringBuilder out = new StringBuilder();
-                final int[] fail = {0};
-                final Context ctx = PrefsActivity.this;
-                try {
-                    AppState s = AppState.load(ctx);
-                    boolean ok = s != null;
-                    out.append("① 存档读写：").append(ok ? "正常 ✓" : "失败 ✗").append("\n");
-                    if (!ok) fail[0]++;
-                } catch (Exception e) { out.append("① 存档读写：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    List<AppDB.Novel> nvs = AppDB.get(ctx).getNovels();
-                    out.append("② 数据库读写：正常（小说库 ").append(nvs == null ? 0 : nvs.size()).append(" 本） ✓\n");
-                } catch (Exception e) { out.append("② 数据库读写：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    List<AppLog.Entry> es = AppLog.all(ctx);
-                    File f = AppLog.exportToFile(ctx);
-                    boolean fe = f != null && f.exists();
-                    out.append("③ 日志系统：").append(es == null ? 0 : es.size()).append(" 条，导出 TXT ").append(fe ? "成功 ✓" : "失败 ✗").append("\n");
-                    if (!fe) fail[0]++;
-                } catch (Exception e) { out.append("③ 日志系统：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    AppState.Settings st = AppState.get().settings;
-                    boolean ready = st.thirdPartyReady();
-                    out.append("④ AI 配置：").append(ready
-                            ? "完整（提供商 " + st.aiProvider + " / 模型 " + (st.aiModel.isEmpty() ? "默认" : st.aiModel) + "） ✓"
-                            : "未配置（请到 AI 设置填 Key 与接口地址） ✗").append("\n");
-                    if (!ready) fail[0]++;
-                } catch (Exception e) { out.append("④ AI 配置：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                boolean netOk = false;
-                try {
-                    java.net.Socket soc = new java.net.Socket();
-                    try {
-                        soc.connect(new java.net.InetSocketAddress("223.5.5.5", 53), 3000);
-                        netOk = true;
-                    } catch (Exception e2) { netOk = false; } finally { try { soc.close(); } catch (Exception e3) { } }
-                } catch (Exception e) { netOk = false; }
-                out.append("⑤ 网络连通：").append(netOk ? "可访问外网 ✓" : "不可达（TCP 探测；无网络环境属正常，不影响离线使用） ✗").append("\n");
-                if (!netOk) fail[0]++;
-                try {
-                    int bg = Theme.bg(); int ac = Theme.accent();
-                    out.append("⑥ 主题壁纸：正常（背景 #").append(String.format("%06X", bg & 0xFFFFFF))
-                            .append(" / 强调 #").append(String.format("%06X", ac & 0xFFFFFF)).append("） ✓\n");
-                } catch (Exception e) { out.append("⑥ 主题壁纸：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    RuleData.Platform[] plats = RuleData.all();
-                    out.append("⑦ 投稿规则：").append(plats == null ? 0 : plats.length).append(" 家平台规则已内置 ✓\n");
-                } catch (Exception e) { out.append("⑦ 投稿规则：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    AppState s = AppState.get();
-                    AppState.Book cur = s.book();
-                    out.append("⑧ 作品数据：小说库 ").append(s.books == null ? 0 : s.books.length).append(" 部")
-                            .append(cur == null ? "" : "，当前「" + cur.displayTitle() + "」").append(" ✓\n");
-                    List<AppDB.Novel> nvs2 = AppDB.get(ctx).getNovels();
-                    int broken = 0;
-                    if (nvs2 != null) for (AppDB.Novel n : nvs2) if (n.breakdown != null && !n.breakdown.trim().isEmpty()) broken++;
-                    out.append("⑨ 拆书图谱：已拆 ").append(broken).append("/").append(nvs2 == null ? 0 : nvs2.size()).append(" 本 ✓\n");
-                } catch (Exception e) { out.append("⑧ 作品与拆书图谱：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                try {
-                    int lv = Growth.level(ctx);
-                    long chars = Growth.totalChars(ctx);
-                    String dur = Growth.durationText(ctx);
-                    out.append("⑩ 成长统计：Lv.").append(lv).append("（").append(Growth.title(lv))
-                            .append("），字数 ").append(chars).append("，使用时长 ").append(dur).append(" ✓\n");
-                } catch (Exception e) { out.append("⑩ 成长统计：异常 ").append(e).append(" ✗\n"); fail[0]++; }
-                out.append("\n").append(fail[0] == 0 ? "全部通过，无异常 ✓" : "共 " + fail[0] + " 项异常，请按上面标记处理。");
-                final String result = out.toString();
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        box.setTextColor(fail[0] == 0 ? ACCENT : 0xFFE57373);
-                        box.setText(result);
-                        btn.setEnabled(true);
-                        btn.setText("重新全功能自检");
-                    }
-                });
-                AppLog.log(PrefsActivity.this, AppLog.CHECK, result);
-            }
-        });
-        t.setDaemon(true);
-        t.start();
     }
 
     private TextView chip(String text, boolean sel) {
