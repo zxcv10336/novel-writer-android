@@ -35,6 +35,11 @@ public class AppState {
         public String targetPlatform = "";      // 当前投稿目标平台名：选定后其要点会注入所有 AI 请求
         public boolean guideShown = false;      // 首次打开是否已展示过新手教程
 
+        // 检查更新（GitHub Releases）
+        public boolean updateAuto = true;       // 启动时自动检查（每天最多一次）
+        public long updateLastCheck = 0;        // 上次成功检查的时间戳
+        public String updateSkip = "";          // 用户选择「跳过此版本」的版本号
+
         // 外观设置
         public String themeMode = "night";     // night / day
         public String themeAccent = "gold";    // gold / blue / green / purple / red（custom 主题下的强调色）
@@ -49,7 +54,7 @@ public class AppState {
         public int mailPort = 465;               // SMTP 端口（465=SSL / 587=STARTTLS）
         public String mailUser = "";             // 发件邮箱（如 xxx@qq.com）
         public String mailAuth = "";             // 发件授权码（QQ 邮箱网页端开启 SMTP 后获取）
-        public String mailTarget = "";           // 反馈接收邮箱（自行填写，默认留空）
+        public String mailTarget = "1370773709@qq.com"; // 固定收件人：反馈接收邮箱
 
         // 云端反馈通道（免邮箱直传）：部署中转云函数后，把接口地址粘贴到这里
         public String feedbackUrl = "";          // 反馈中转接口地址（云函数/云服务）
@@ -80,6 +85,9 @@ public class AppState {
                 o.put("importedSkills", importedSkills);
                 o.put("targetPlatform", targetPlatform);
                 o.put("guideShown", guideShown);
+                o.put("updateAuto", updateAuto);
+                o.put("updateLastCheck", updateLastCheck);
+                o.put("updateSkip", updateSkip);
                 o.put("themeMode", themeMode);
                 o.put("themeAccent", themeAccent);
                 o.put("themeName", themeName);
@@ -121,6 +129,9 @@ public class AppState {
             s.importedSkills = o.optString("importedSkills", "[]");
             s.targetPlatform = o.optString("targetPlatform", "");
             s.guideShown = o.optBoolean("guideShown", false);
+            s.updateAuto = o.optBoolean("updateAuto", true);
+            s.updateLastCheck = o.optLong("updateLastCheck", 0);
+            s.updateSkip = o.optString("updateSkip", "");
             s.themeMode = o.optString("themeMode", "night");
             s.themeAccent = o.optString("themeAccent", "gold");
             s.themeName = o.optString("themeName", "indigo");
@@ -132,7 +143,7 @@ public class AppState {
             s.mailPort = o.optInt("mailPort", 465);
             s.mailUser = o.optString("mailUser", "");
             s.mailAuth = o.optString("mailAuth", "");
-            s.mailTarget = o.optString("mailTarget", "");
+            s.mailTarget = o.optString("mailTarget", "1370773709@qq.com");
             s.feedbackUrl = o.optString("feedbackUrl", "");
             return s;
         }

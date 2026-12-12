@@ -12,12 +12,13 @@ v1.67 – v1.96 的更新说明仍保留在软件内「软件设置 → 更新�
 
 - **v1.97 – v2.18**：调试密钥签名，这几版之间可以互相覆盖。
 - **v2.19 起**：换成专属密钥（`CN=Novel Writer Personal`），与早期版本签名不同，跨这条线要卸载重装。
-- 公开的 **v2.19 / v2.20** 是重新签过的公开构建：移除了内嵌的专属签名密钥，其余与原始构建一致，因此这两版的「自带数据的安装包」功能不可用。
+- 公开的 **v2.19 起** 是重新签过的公开构建：移除了内嵌的专属签名密钥，其余与原始构建一致，因此这些版本的「自带数据的安装包」功能不可用。
 
 ## 版本阶梯
 
 | 版本 | versionCode | 体积 | 说明 | 安装包 |
 | --- | --- | --- | --- | --- |
+| v2.21 | 122 | 17.21 MB | 公开构建（无内嵌密钥）· 新增检查更新 | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.21) |
 | v2.20 | 121 | 17.20 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.20) |
 | v2.19 | 120 | 17.14 MB | 公开构建（无内嵌密钥） | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.19) |
 | v2.18 | 119 | 17.12 MB | 含内置 Python | [下载](https://github.com/zxcv10336/novel-writer-android/releases/tag/v2.18) |

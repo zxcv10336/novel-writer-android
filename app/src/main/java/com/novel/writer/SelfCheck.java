@@ -92,6 +92,7 @@ public class SelfCheck {
                 checkFeedback();
                 checkDrama();
                 checkClasses();
+                checkUpdate();
             } catch (Throwable e) {
                 bad("自检过程异常中断：" + e.getClass().getSimpleName() + " " + e.getMessage());
             }
@@ -109,7 +110,7 @@ public class SelfCheck {
 
     // ================= 1 运行环境 =================
     private void checkEnv() {
-        sec("1/11 运行环境");
+        sec("1/12 运行环境");
         info("Android " + Build.VERSION.RELEASE + "（API " + Build.VERSION.SDK_INT + "）· " + Build.MANUFACTURER + " " + Build.MODEL);
 
         boolean arm64 = false;
@@ -131,7 +132,7 @@ public class SelfCheck {
 
     // ================= 2 本地数据库 =================
     private void checkDb() {
-        sec("2/11 本地数据库");
+        sec("2/12 本地数据库");
         SQLiteDatabase db = null;
         try {
             db = AppDB.get(ctx).getWritableDatabase();
@@ -194,7 +195,7 @@ public class SelfCheck {
 
     // ================= 3 存储 =================
     private void checkStorage() {
-        sec("3/11 存储读写");
+        sec("3/12 存储读写");
         File f = new File(ctx.getFilesDir(), ".selfcheck.tmp");
         try {
             FileOutputStream fos = new FileOutputStream(f);
@@ -233,7 +234,7 @@ public class SelfCheck {
 
     // ================= 4 网络 =================
     private void checkNetwork() {
-        sec("4/11 网络与权限");
+        sec("4/12 网络与权限");
         int perm = ctx.getPackageManager().checkPermission("android.permission.INTERNET", ctx.getPackageName());
         if (perm == PackageManager.PERMISSION_GRANTED) ok("已声明联网权限（INTERNET）");
         else bad("缺少 INTERNET 权限，所有 AI 请求都会失败");
@@ -280,7 +281,7 @@ public class SelfCheck {
 
     // ================= 5 AI 配置与真实请求 =================
     private void checkAi() {
-        sec("5/11 AI 配置与连通");
+        sec("5/12 AI 配置与连通");
         AppState.Settings s = AppState.get().settings;
         info("提供商 " + s.aiProvider + " · 模型 " + (s.aiModel == null || s.aiModel.isEmpty() ? "（默认）" : s.aiModel));
         info("地址 " + (s.aiBaseUrl == null || s.aiBaseUrl.isEmpty() ? "（内置）" : s.aiBaseUrl));
@@ -327,7 +328,7 @@ public class SelfCheck {
 
     // ================= 6 规则注入 =================
     private void checkInject() {
-        sec("6/11 规则注入");
+        sec("6/12 规则注入");
         String ov = "";
         try {
             ov = SkillLibrary.overlayFor("");
@@ -375,7 +376,7 @@ public class SelfCheck {
 
     // ================= 7 Skill 自动化 =================
     private void checkPipeline() {
-        sec("7/11 Skill 自动化");
+        sec("7/12 Skill 自动化");
         boolean on = SkillPipeline.enabled(ctx);
         if (on) ok("自动化总开关：开"); else info("自动化总开关：关（生成后不会自动跑质检）");
 
@@ -420,7 +421,7 @@ public class SelfCheck {
 
     // ================= 8 书架数据 =================
     private void checkLibrary() {
-        sec("8/11 书架与对话数据");
+        sec("8/12 书架与对话数据");
         try {
             List<AppDB.Novel> ns = AppDB.get(ctx).getNovels();
             if (ns.isEmpty()) {
@@ -444,7 +445,7 @@ public class SelfCheck {
 
     // ================= 9 日志与反馈 =================
     private void checkFeedback() {
-        sec("9/11 日志与反馈通道");
+        sec("9/12 日志与反馈通道");
         try {
             File dir = new File(ctx.getExternalFilesDir(null), "logs");
             if (!dir.exists()) dir.mkdirs();
@@ -467,7 +468,7 @@ public class SelfCheck {
 
     // ================= 10 文剧工坊 =================
     private void checkDrama() {
-        sec("10/11 文剧工坊（解析 / 分镜 / 互动剧）");
+        sec("10/12 文剧工坊（解析 / 分镜 / 互动剧）");
         try {
             List<String[]> rows = com.novel.writer.drama.DramaProbe.check(ctx);
             for (String[] r : rows) {
@@ -482,9 +483,31 @@ public class SelfCheck {
         }
     }
 
+    // ================= 12 更新通道 =================
+    private void checkUpdate() {
+        sec("12/12 更新通道（GitHub Releases）");
+        String cur = UpdateChecker.versionName(ctx);
+        try {
+            long t0 = System.currentTimeMillis();
+            UpdateChecker.Release r = UpdateChecker.fetch();
+            long ms = System.currentTimeMillis() - t0;
+            ok("GitHub 接口连通（" + ms + " ms），最新 v" + r.version + " · " + r.apkName
+                    + " · " + (r.apkSize <= 0 ? "大小未知" : (r.apkSize / 1048576) + " MB"));
+            if (UpdateChecker.compare(r.version, cur) > 0) info("当前 v" + cur + "，有可更新的版本");
+            else ok("当前 v" + cur + " 已是最新");
+            String u = r.apkUrl;
+            if (u.startsWith("https://github.com/") || u.startsWith("https://objects.githubusercontent.com/"))
+                ok("安装包直链走 GitHub HTTPS");
+            else warnL("安装包直链不在 GitHub 域名下：" + u);
+        } catch (Throwable e) {
+            String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            warnL("更新通道暂不可用：" + m + "（无网络或接口限流时会出现，不影响写作）");
+        }
+    }
+
     // ================= 11 关键类 =================
     private void checkClasses() {
-        sec("11/11 关键模块");
+        sec("11/12 关键模块");
         String[] cls = {"com.novel.writer.MainActivity", "com.novel.writer.ChatActivity",
                 "com.novel.writer.Generator", "com.novel.writer.ApiClient",
                 "com.novel.writer.SkillLibrary", "com.novel.writer.AppDB",

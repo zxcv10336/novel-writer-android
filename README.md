@@ -36,8 +36,11 @@ zip 整包导入：识别入口 `SKILL.md`，把拆书、红线库这类子模�
 - 装完一键恢复
 - 自带数据的安装包：把当前数据塞进安装包，用软件专属密钥重签，装到第二台手机打开即接上进度（需要自己配置密钥，见下）
 
+**检查更新**
+直接读本仓库的 GitHub Releases，和本机版本按点分段比大小；把版本、体积、发布时间和更新说明摊在弹窗里，可一键下载安装（下载后校验文件是有效 APK、包名是 `com.novel.writer`、大小与发布信息一致，不对就拒装），也可只打开下载页。启动时每天静默查一次，可关，可跳过某个版本；接口限流时自动改走发布页重定向，不依赖令牌。
+
 **全功能自检**
-设置页 11 组检查，边跑边出结果：运行环境、数据库完整性、存储读写、网络与证书、AI 真实请求、规则注入、Skill 脚本自动化、书架数据、日志通道、文剧工坊（真跑一遍解析→分镜→互动剧并校验节点）、核心模块加载。
+设置页 12 组检查，边跑边出结果：运行环境、数据库完整性、存储读写、网络与证书、AI 真实请求、规则注入、Skill 脚本自动化、书架数据、日志通道、文剧工坊（真跑一遍解析→分镜→互动剧并校验节点）、核心模块加载、更新通道（真请求 GitHub 并核对直链）。
 
 ---
 
@@ -114,7 +117,7 @@ cp keystore.properties.example keystore.properties
 app/src/main/java/com/novel/writer/
 ├── MainActivity.java          首页与创作入口
 ├── SettingsActivity.java      AI 接口、提供商、Skill 管理
-├── PrefsActivity.java         软件设置、备份、自检、更新日志
+├── PrefsActivity.java         软件设置、备份、自检、检查更新、更新日志
 ├── Generator.java             开题 / 大纲 / 细纲 / 成书 的提示词与解析
 ├── RewriteActivity.java       分段改写
 ├── DocActivity.java           公文助手
@@ -129,6 +132,7 @@ app/src/main/java/com/novel/writer/
 ├── Backup.java                zip 备份 / 恢复
 ├── SeedApk.java               自带数据的安装包
 ├── SelfCheck.java             全功能自检
+├── UpdateChecker.java         检查更新（GitHub Releases / 下载 / 校验 / 安装）
 ├── sign/ApkSigner.java        APK Signature Scheme v2 实现
 └── drama/                     文剧工坊
     ├── TextEngine.java        编码识别 + 章节切分
@@ -166,7 +170,7 @@ app/src/main/java/com/novel/writer/
 每个版本都有独立的 Release 和可安装的 APK，完整阶梯见 [VERSIONS.md](VERSIONS.md)。
 最新版：<https://github.com/zxcv10336/novel-writer-android/releases/latest>
 
-仓库里是 v2.20 的源码；v1.97 之前的安装包已不存在，无法补档。
+仓库里是 v2.21 的源码；v1.97 之前的安装包已不存在，无法补档。
 
 ## 反馈
 

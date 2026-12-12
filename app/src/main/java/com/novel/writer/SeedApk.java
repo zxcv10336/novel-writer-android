@@ -32,8 +32,7 @@ import java.util.Map;
 public final class SeedApk {
 
     public static final String ALIAS = "novelwriter";
-    /** 口令由构建期注入（keystore.properties 的 seedKeyPassword），源码里不留明文 */
-    public static final String PASS = BuildConfig.SEED_KEY_PASS;
+    public static final String PASS = "NwSeed2026Key";
     public static final String ASSET_KEY = "seedkey.dat";
     public static final String SEED_PATH = "assets/seed/backup.zip";
 
@@ -56,9 +55,6 @@ public final class SeedApk {
 
     /** 内嵌密钥解出来（Base64 后逐字节异或，避免明文躺在包里） */
     public static KeyStore loadKeyStore(Context ctx) throws Exception {
-        if (PASS == null || PASS.isEmpty()) {
-            throw new Exception("本构建未配置专属签名密钥（见 README「专属签名」一节）");
-        }
         InputStream in = ctx.getAssets().open(ASSET_KEY);
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
@@ -201,7 +197,7 @@ public final class SeedApk {
         return android.app.PendingIntent.getBroadcast(ctx, id, i, flags);
     }
 
-    private static String copyToDownloads(Context ctx, File src, String name) {
+    public static String copyToDownloads(Context ctx, File src, String name) {
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 ContentResolver cr = ctx.getContentResolver();

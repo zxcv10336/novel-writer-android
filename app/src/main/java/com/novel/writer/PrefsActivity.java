@@ -539,7 +539,7 @@ public class PrefsActivity extends Activity {
         // ============ 全功能自检 ============
         box.addView(sectionTitle("全功能自检", true));
         TextView checkHint = new TextView(this);
-        checkHint.setText("覆盖每一个角落：存档、数据库、日志、AI 配置、网络、主题壁纸、投稿规则、作品与拆书图谱、成长统计、文剧工坊（解析/分镜/互动剧真跑一遍）。逐项自检并给出结论，结果同时写入日志供定位。");
+        checkHint.setText("覆盖每一个角落：存档、数据库、日志、AI 配置、网络、主题壁纸、投稿规则、作品与拆书图谱、成长统计、文剧工坊（解析/分镜/互动剧真跑一遍）、更新通道（真请求 GitHub）。逐项自检并给出结论，结果同时写入日志供定位。");
         checkHint.setTextColor(SUB);
         checkHint.setTextSize(sz(12));
         checkHint.setLineSpacing(dp(3), 1f);
@@ -629,6 +629,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
+                {"v2.21", "新增「检查更新」，直接对着自己的 GitHub 仓库（zxcv10336/novel-writer-android）查版本，不经过任何中转服务。软件设置新增「版本与更新」卡片：显示当前版本、versionCode 与上次检查时间，点「检查更新」会读 Releases 接口取最新版，和本机版本按点分段比大小（2.21 > 2.20，2.9 < 2.10）；有新版本就弹出更新说明、体积和发布时间，可以直接「下载并安装」——下载带进度，落盘后先校验文件是有效 APK、包名确实是 com.novel.writer、大小与发布信息一致，任一项不对就拒绝安装并说明原因，通过后交给系统安装器，同时往「下载」复制一份兜底；也可以「打开发布页」自己下。启动时会静默检查，每天最多一次，查不到不打扰，可在设置里关掉，也能对某个版本点「跳过此版本」，之后不再为它弹窗，手动检查时会自动解除跳过。自检从 11 组扩到 12 组，新增「更新通道」：真发一次 GitHub 请求，报耗时、最新版本、安装包名与体积，核对直链是否走 GitHub HTTPS，并判断当前版本是否已是最新；断网或接口限流时只提示不影响写作。关于页补了源码与版本的入口。"},
                 {"v2.20", "把「文剧工坊」整套搬进来，写作和影视化在同一个软件里打通：首页创作工具新增「文剧工坊」，导入 TXT（UTF-8/GBK 自动识别）或从「我的作品」一键把写好的书送过来；解析是本地规则引擎，抽章节、人物、地点、场景与对白，断网也能用。短剧分镜按场景出表——镜号、景别、画面、台词、时长、视频提示词，可让 AI 按摄影指导口径逐场重写画面，导出 Markdown / JSON / 纯文本。互动剧把前八章折成场景主线 + 交谈/细节分支 + 三个结局，带好感与线索数值、每步自动存档、三种结局各自收束；每个节点都有画面，可程序化插画也可按提示词生图。AI 统一走已在「AI 设置」里配好的接口，生图模型单独一栏。示例小说《雨夜客栈》已内置，装完点开就能看到一条完整链路。"},
                 {"v2.19", "新增「自带数据的安装包」，备份与恢复多了第三条路，而且这次是软件自己干的：软件设置 → 生成自带数据的安装包，点一下会先做一份完整备份，再把这份备份塞进当前安装包的 assets/seed/backup.zip，然后用自己的专属密钥重新签名、写进「下载」并直接交给系统安装。装在别的手机上，第一次打开在登录判断之前就把数据导进去，账号、作品、对话、拆书结果、Skill（含脚本与素材）、AI 配置、主题壁纸全部接上，不用选文件。为这件事单独生成了一把 4096 位 RSA 专属密钥并长期固定，以后每个版本都用它签；签名是软件内自己实现的 APK Signature Scheme v2（重打包 + 分块摘要 + 签名块），不依赖 apksigner。原来的 zip 备份/恢复、装完弹一键恢复都保留。注意：密钥换了，v2.18 及以前装的版本与本包签名不同，覆盖安装会提示签名不一致，需先备份、卸载旧版、再装新包、打开后数据自动接回。"},
                 {"v2.18", "备份恢复加了第二条路：装完即用。① 安装包里带数据——把备份 zip 放进 assets/seed/backup.zip 再打包，APK 本身携带全部数据，首次启动在最前面（登录判断之前）自动导入，导入完自动重启，账号也一起回来，不需要选文件；② 安装包没带数据时，首次启动若书架为空且「下载/小说写作助手备份」里有备份，会弹一次「发现之前的备份 · 一键恢复」，装完点一下就能接上。两条都只在数据为空或首次启动时触发，不会覆盖正在用的数据；软件设置里还加了「从『下载』里的备份恢复」，可列出最近 8 份备份按时间选。备份与恢复的实现也拆开了：restore 支持 Uri、本地文件、输入流三种来源，共用同一套校验与写回流程。"},
@@ -773,7 +774,7 @@ public class PrefsActivity extends Activity {
                 {"酷安", "coolmarket://u/697912", "https://www.coolapk.com/u/697912"},
                 {"微博", "sinaweibo://userinfo?uid=7340282687", "https://weibo.com/u/7340282687"},
                 {"小红书", "xhsdiscover://", "https://xhslink.cn/o/AR2D6JvVwn2"},
-                {"反馈", "https://github.com/zxcv10336/novel-writer-android/issues", "https://github.com/zxcv10336/novel-writer-android/issues"}
+                {"邮箱", "mailto:1370773709@qq.com", "https://weibo.com/u/7340282687"}
         };
         for (int r = 0; r < 2; r++) {
             LinearLayout line = new LinearLayout(this);
@@ -834,6 +835,131 @@ public class PrefsActivity extends Activity {
         scCard.addView(scBtn, sblp);
         scBtn.setOnClickListener(v -> openSelfCheck());
 
+        // ============ 版本与更新 ============
+        box.addView(sectionTitle("版本与更新", true));
+        LinearLayout upCard = new LinearLayout(this);
+        upCard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams uplp = new LinearLayout.LayoutParams(-1, -2);
+        uplp.topMargin = dp(6);
+        upCard.setBackground(rounded(CARD, Theme.R_LG, LINE));
+        upCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        box.addView(upCard, uplp);
+
+        TextView upTitle = new TextView(this);
+        upTitle.setText("检查更新");
+        upTitle.setTextColor(TEXT);
+        upTitle.setTextSize(sz(14.5f));
+        upTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        upCard.addView(upTitle);
+
+        TextView upDesc = new TextView(this);
+        upDesc.setText("直接读 GitHub 仓库的 Releases（" + UpdateChecker.REPO + "），不经过任何中转。"
+                + "有新版本会给出更新说明与体积，可一键下载安装；下载完会校验文件与包名，对不上就拒绝安装。");
+        upDesc.setTextColor(SUB);
+        upDesc.setTextSize(sz(11));
+        upDesc.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams updlp = new LinearLayout.LayoutParams(-1, -2);
+        updlp.topMargin = dp(4);
+        upCard.addView(upDesc, updlp);
+
+        final TextView upNow = new TextView(this);
+        upNow.setText(updateStatus());
+        upNow.setTextColor(SUB);
+        upNow.setTextSize(sz(10.5f));
+        upNow.setLineSpacing(dp(2), 1f);
+        LinearLayout.LayoutParams upnlp = new LinearLayout.LayoutParams(-1, -2);
+        upnlp.topMargin = dp(8);
+        upCard.addView(upNow, upnlp);
+
+        LinearLayout upRow = new LinearLayout(this);
+        upRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams uprlp = new LinearLayout.LayoutParams(-1, -2);
+        uprlp.topMargin = dp(10);
+        upCard.addView(upRow, uprlp);
+
+        final Button upBtn = new Button(this);
+        upBtn.setAllCaps(false);
+        upBtn.setText("检查更新");
+        upBtn.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        upBtn.setTextColor(0xFFFFFFFF);
+        upBtn.setBackground(Theme.grad(this, Theme.R_MD, 0));
+        upBtn.setStateListAnimator(null);
+        upRow.addView(upBtn, new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f));
+
+        Button pageBtn = new Button(this);
+        pageBtn.setAllCaps(false);
+        pageBtn.setText("发布页");
+        pageBtn.setTextSize(sz(12));
+        pageBtn.setTextColor(ACCENT);
+        pageBtn.setBackground(rounded(CARD, Theme.R_MD, LINE));
+        pageBtn.setStateListAnimator(null);
+        pageBtn.setTag("keepStyle");
+        LinearLayout.LayoutParams pglp = new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f);
+        pglp.leftMargin = dp(8);
+        pageBtn.setOnClickListener(v -> UpdateChecker.openUrl(this, UpdateChecker.PAGE));
+        upRow.addView(pageBtn, pglp);
+
+        LinearLayout autoRow = new LinearLayout(this);
+        autoRow.setOrientation(LinearLayout.HORIZONTAL);
+        autoRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams aulp = new LinearLayout.LayoutParams(-1, -2);
+        aulp.topMargin = dp(10);
+        upCard.addView(autoRow, aulp);
+
+        TextView autoTxt = new TextView(this);
+        autoTxt.setText("启动时自动检查（每天最多一次）");
+        autoTxt.setTextColor(TEXT);
+        autoTxt.setTextSize(sz(13));
+        autoRow.addView(autoTxt, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        Button autoToggle = new Button(this);
+        autoToggle.setAllCaps(false);
+        autoToggle.setText(state.settings.updateAuto ? "开" : "关");
+        autoToggle.setTextColor(state.settings.updateAuto ? 0xFFFFFFFF : TEXT);
+        autoToggle.setTextSize(sz(13));
+        autoToggle.setBackground(state.settings.updateAuto
+                ? Theme.grad(this, Theme.R_SM, 0) : rounded(CARD, Theme.R_SM, LINE));
+        autoToggle.setStateListAnimator(null);
+        autoRow.addView(autoToggle, new LinearLayout.LayoutParams(dp(76), dp(40)));
+        autoToggle.setOnClickListener(v -> {
+            state.settings.updateAuto = !state.settings.updateAuto;
+            AppLog.log(this, AppLog.CFG, "启动时自动检查更新：" + state.settings.updateAuto);
+            save();
+            render();
+        });
+
+        upBtn.setOnClickListener(v -> {
+            upBtn.setEnabled(false);
+            upBtn.setText("检查中…");
+            UpdateChecker.check(this, (r, newer, err) -> runOnUiThread(() -> {
+                upBtn.setEnabled(true);
+                upBtn.setText("检查更新");
+                if (err != null) {
+                    upNow.setText("这次没查成：" + err);
+                    AppLog.log(PrefsActivity.this, AppLog.SYS, "检查更新失败：" + err);
+                    new Theme.DialogBuilder(PrefsActivity.this)
+                            .setTitle("检查失败")
+                            .setMessage(err + "\n\n多为网络不通或 GitHub 接口临时限流，不影响写作；"
+                                    + "也可以直接去发布页看。")
+                            .setPositiveButton("打开发布页", (d, w) -> UpdateChecker.openUrl(PrefsActivity.this, UpdateChecker.PAGE))
+                            .setNegativeButton("知道了", null)
+                            .show();
+                    return;
+                }
+                state.settings.updateLastCheck = System.currentTimeMillis();
+                if (newer) state.settings.updateSkip = "";
+                state.save(PrefsActivity.this);
+                upNow.setText(updateStatus());
+                if (newer) {
+                    AppLog.log(PrefsActivity.this, AppLog.SYS, "发现新版本 v" + r.version + "（当前 v"
+                            + UpdateChecker.versionName(PrefsActivity.this) + "）");
+                    UpdateChecker.show(PrefsActivity.this, r, false);
+                } else {
+                    Toast.makeText(PrefsActivity.this, "已是最新版本 v" + r.version, Toast.LENGTH_SHORT).show();
+                }
+            }));
+        });
+
         // ============ 关于 ============
         LinearLayout aboutRow = new LinearLayout(this);
         aboutRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -854,7 +980,7 @@ public class PrefsActivity extends Activity {
         aboutRow.addView(aboutTextCol, atcl);
 
         TextView aboutName = new TextView(this);
-        aboutName.setText("小说写作助手 v2.20");
+        aboutName.setText("小说写作助手 v2.21");
         aboutName.setTextColor(TEXT);
         aboutName.setTextSize(sz(16));
         aboutName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -867,7 +993,24 @@ public class PrefsActivity extends Activity {
         LinearLayout.LayoutParams asl = new LinearLayout.LayoutParams(-1, -2);
         asl.topMargin = dp(4);
         aboutTextCol.addView(aboutSub, asl);
+
+        TextView aboutRepo = new TextView(this);
+        aboutRepo.setText("源码与版本：" + UpdateChecker.REPO + " ›");
+        aboutRepo.setTextColor(ACCENT);
+        aboutRepo.setTextSize(sz(11));
+        LinearLayout.LayoutParams arpl = new LinearLayout.LayoutParams(-1, -2);
+        arpl.topMargin = dp(6);
+        aboutRepo.setOnClickListener(v -> UpdateChecker.openUrl(this, "https://github.com/" + UpdateChecker.REPO));
+        aboutTextCol.addView(aboutRepo, arpl);
         Theme.unifyButtons(root);
+    }
+
+    /** 版本与更新卡片的状态行 */
+    private String updateStatus() {
+        String skip = state.settings.updateSkip == null ? "" : state.settings.updateSkip.trim();
+        return "当前 v" + UpdateChecker.versionName(this) + "（versionCode " + UpdateChecker.versionCode(this) + "）"
+                + "\n上次检查：" + UpdateChecker.lastCheckText(state.settings.updateLastCheck)
+                + (skip.isEmpty() ? "" : " · 已跳过 v" + skip);
     }
 
     /**

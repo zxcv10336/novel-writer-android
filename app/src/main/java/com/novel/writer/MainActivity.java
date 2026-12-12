@@ -123,6 +123,30 @@ public class MainActivity extends Activity {
 
         // 新装且书架为空：如果「下载」里有备份，提示一键接上
         SeedRestore.offerDownloadBackup(this, state.books == null ? 0 : state.books.length);
+
+        // 启动时静默检查更新（每天最多一次，可在设置里关掉）
+        maybeCheckUpdate();
+    }
+
+    /** 后台查一次 GitHub 最新版本；有新版本且没被跳过才弹窗，其余情况不打扰 */
+    private void maybeCheckUpdate() {
+        final AppState.Settings st = state.settings;
+        if (!st.updateAuto) return;
+        long now = System.currentTimeMillis();
+        if (st.updateLastCheck > 0 && st.updateLastCheck <= now
+                && now - st.updateLastCheck < 24L * 3600 * 1000) return;
+        UpdateChecker.check(this, (r, newer, err) -> {
+            if (isFinishing() || err != null || r == null) return;   // 静默失败，不打扰写作
+            runOnUiThread(() -> {
+                st.updateLastCheck = System.currentTimeMillis();
+                state.save(MainActivity.this);
+                if (!newer) return;
+                String skip = st.updateSkip == null ? "" : st.updateSkip.trim();
+                if (r.version.equals(skip)) return;
+                AppLog.log(MainActivity.this, AppLog.SYS, "启动检查发现新版本 v" + r.version);
+                UpdateChecker.show(MainActivity.this, r, true);
+            });
+        });
     }
 
     @Override
