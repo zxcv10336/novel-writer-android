@@ -124,45 +124,47 @@ public class MainActivity extends Activity {
         // 新装且书架为空：如果「下载」里有备份，提示一键接上
         SeedRestore.offerDownloadBackup(this, state.books == null ? 0 : state.books.length);
 
-        // 打开软件时提醒新版本（可在设置里关掉）
-        maybeCheckUpdate();
+        // 打开软件时提醒新版本（可在设置里关掉）；等首屏铺好再查，免得和教程页、恢复提示抢焦点
+        root.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) maybeCheckUpdate();
+        }, 700);
     }
 
     /**
-     * 打开软件时提醒新版本，逻辑分两步：
-     * 1）先用本地缓存判断——上次查到的版本比本机新、且没被跳过，就直接弹，不用等联网；
-     * 2）缓存超过 6 小时或还没有，再静默查一次 GitHub，结果写回缓存。
-     * 同一版本每天最多自动提醒一次，点过「以后再说 / 跳过此版本」当天就不再打扰；
-     * 设置页的手动检查不受这个限制。
+     * 打开软件时提醒新版本：
+     * 1）先用本地缓存判断——上次查到的版本比本机新、且没被跳过，就立刻弹，不联网也能提醒；
+     * 2）距上次成功检查超过 10 分钟，就再静默查一次 GitHub，结果写回缓存（新版本刚发出来也能很快看到）。
+     * 同一版本每天最多自动提醒一次；设置页手动检查不受限制。
      */
     private void maybeCheckUpdate() {
-        final AppState.Settings st = state.settings;
-        if (!st.updateAuto) return;
+        if (!state.settings.updateAuto) return;
         long now = System.currentTimeMillis();
 
-        UpdateChecker.Release cached = UpdateChecker.fromJson(st.updateCache);
-        if (cached != null) remindIfNewer(cached, st);
+        UpdateChecker.Release cached = UpdateChecker.fromJson(state.settings.updateCache);
+        if (cached != null) remindIfNewer(cached);
 
-        boolean fresh = st.updateCacheAt > 0 && st.updateCacheAt <= now
-                && now - st.updateCacheAt < 6L * 3600 * 1000;
-        if (fresh) return;
+        long last = state.settings.updateLastCheck;
+        if (last > 0 && last <= now && now - last < 10L * 60 * 1000) return;   // 10 分钟内查过就不再请求
 
         UpdateChecker.check(this, (r, newer, err) -> {
             if (err != null || r == null) return;   // 查不到就安静，不打扰写作
             runOnUiThread(() -> {
-                st.updateLastCheck = System.currentTimeMillis();
-                st.updateCache = UpdateChecker.toJson(r);
-                st.updateCacheAt = st.updateLastCheck;
+                // onResume 会重置 state，这里重新取当前对象，避免写进旧对象丢掉
+                AppState.Settings cur = state.settings;
+                cur.updateLastCheck = System.currentTimeMillis();
+                cur.updateCache = UpdateChecker.toJson(r);
+                cur.updateCacheAt = cur.updateLastCheck;
                 state.save(MainActivity.this);
                 if (!newer) return;
-                remindIfNewer(r, st);
+                remindIfNewer(r);
             });
         });
     }
 
     /** 有新版本且没被跳过就弹窗；同一版本当天已提醒过则跳过。返回是否弹了 */
-    private boolean remindIfNewer(UpdateChecker.Release r, AppState.Settings st) {
+    private boolean remindIfNewer(UpdateChecker.Release r) {
         if (r == null || r.version == null || r.version.isEmpty()) return false;
+        AppState.Settings st = state.settings;
         if (UpdateChecker.compare(r.version, UpdateChecker.versionName(this)) <= 0) return false;
         String skip = st.updateSkip == null ? "" : st.updateSkip.trim();
         if (r.version.equals(skip)) return false;

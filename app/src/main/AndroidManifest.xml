@@ -13,6 +13,11 @@
         android:theme="@style/AppTheme"
         android:allowBackup="true"
         android:usesCleartextTraffic="true">
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.novel.writer.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

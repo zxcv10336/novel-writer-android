@@ -162,8 +162,29 @@ public final class SeedApk {
         return r;
     }
 
-    /** 生成好之后直接调系统安装器（PackageInstaller，无需 FileProvider），装完首次启动自动导入 */
+    /**
+     * 交给系统安装器：用 content:// 拉起安装界面（各版本都稳），
+     * 拉不起来才退回 PackageInstaller 静默会话。
+     */
     public static void install(Context ctx, File apk) {
+        try {
+            android.net.Uri uri = ApkProvider.uriFor(ctx, apk);
+            if (uri != null) {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                AppLog.log(ctx, AppLog.SYS, "已拉起系统安装器：" + apk.getName());
+                return;
+            }
+        } catch (Exception e) {
+            AppLog.log(ctx, AppLog.SYS, "拉起安装器失败，改用静默会话：" + e.getMessage());
+        }
+        installBySession(ctx, apk);
+    }
+
+    /** 静默会话兜底：部分机型 ACTION_VIEW 被拦时用这个 */
+    private static void installBySession(Context ctx, File apk) {
         try {
             android.content.pm.PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
             android.content.pm.PackageInstaller.SessionParams sp =
@@ -181,7 +202,7 @@ public final class SeedApk {
             } finally {
                 session.close();
             }
-            AppLog.log(ctx, AppLog.SYS, "已把自构建安装包交给系统安装器（session " + id + "）");
+            AppLog.log(ctx, AppLog.SYS, "已把安装包交给系统安装器（session " + id + "）");
         } catch (Exception e) {
             android.widget.Toast.makeText(ctx,
                     "系统没接住安装请求，请到「下载」里手动点安装（" + e.getMessage() + "）",

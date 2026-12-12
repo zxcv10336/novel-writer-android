@@ -821,18 +821,44 @@ public class UpdateChecker {
                                     .show();
                             return;
                         }
-                        // 额外存一份到「下载」，系统安装器被拒时还能手动装
-                        String pub = SeedApk.copyToDownloads(a, file, file.getName());
-                        if (pub.isEmpty()) {
-                            Toast.makeText(a, "已下载，正在交给系统安装器…", Toast.LENGTH_SHORT).show();
-                        } else {
-                            Toast.makeText(a, "已存到「" + pub + "」，正在安装…", Toast.LENGTH_LONG).show();
+                        // 没允许「安装未知应用」时，系统连安装界面都不会弹，这里先引导去开
+                        if (android.os.Build.VERSION.SDK_INT >= 26
+                                && !a.getPackageManager().canRequestPackageInstalls()) {
+                            Toast.makeText(a, "已下载，还差允许安装这一步", Toast.LENGTH_LONG).show();
+                            new Theme.DialogBuilder(a)
+                                    .setTitle("还差一步：允许安装")
+                                    .setMessage("更新包已下好。系统要求先允许本软件安装应用，装完可以在系统设置里关掉。")
+                                    .setPositiveButton("去设置", (dd, w) -> {
+                                        try {
+                                            a.startActivity(new Intent(
+                                                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                                    Uri.parse("package:" + a.getPackageName())));
+                                        } catch (Exception ex) {
+                                            Toast.makeText(a, "没有找到对应设置页", Toast.LENGTH_SHORT).show();
+                                        }
+                                    })
+                                    .setNegativeButton("稍后", null)
+                                    .show();
+                            copyInBackground(a, file);
+                            return;
                         }
+                        Toast.makeText(a, "已下载，正在打开安装器…", Toast.LENGTH_SHORT).show();
                         SeedApk.install(a, file);
+                        copyInBackground(a, file);
                     }
                 });
             }
         }, "update-download").start();
+    }
+
+    /** 往系统「下载」再存一份：装不上或想留档时能用，不挡安装 */
+    private static void copyInBackground(final Activity a, final File file) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String pub = SeedApk.copyToDownloads(a, file, file.getName());
+                if (!pub.isEmpty()) AppLog.log(a, AppLog.SYS, "更新包另存到：" + pub);
+            }
+        }, "update-copy").start();
     }
 
     private static String sizeText(long done, long total) {
