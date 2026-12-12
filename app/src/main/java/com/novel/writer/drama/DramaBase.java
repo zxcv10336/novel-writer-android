@@ -1,5 +1,6 @@
 package com.novel.writer.drama;
 
+import com.novel.writer.GlassDialog;
 import android.app.Activity;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -155,14 +156,14 @@ public abstract class DramaBase extends Activity {
     }
 
     /** 进度弹窗：不可取消，配合后台线程改文字 */
-    protected android.app.AlertDialog progressDialog(String title) {
-        android.app.AlertDialog d = new Theme.DialogBuilder(this)
+    protected GlassDialog progressDialog(String title) {
+        GlassDialog d = new GlassDialog(this)
                 .setTitle(title).setMessage("准备中…").setCancelable(false).create();
         d.show();
         return d;
     }
 
-    protected void setMsg(android.app.AlertDialog d, String s) {
+    protected void setMsg(GlassDialog d, String s) {
         runOnUiThread(() -> {
             if (d != null && d.isShowing()) d.setMessage(s);
         });

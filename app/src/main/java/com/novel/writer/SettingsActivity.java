@@ -602,7 +602,7 @@ public class SettingsActivity extends Activity {
     private static final int REQ_LOCAL_SKILL = 6201;
 
     // ================= 安装控制台（可观测安装） =================
-    private AlertDialog consoleDlg;
+    private GlassDialog consoleDlg;
     private TextView consoleTv;
     private final StringBuilder consoleBuf = new StringBuilder();
     private long consoleT0;
@@ -628,7 +628,7 @@ public class SettingsActivity extends Activity {
         wrap.setPadding(dp(10), dp(8), dp(10), 0);
         wrap.addView(sv, new LinearLayout.LayoutParams(-1, dp(300)));
 
-        consoleDlg = new AlertDialog.Builder(this)
+        consoleDlg = new GlassDialog(this)
                 .setTitle("安装控制台")
                 .setView(wrap)
                 .setPositiveButton("复制日志", (d, w) -> {
@@ -1125,7 +1125,7 @@ public class SettingsActivity extends Activity {
         final java.io.File baseDir = base;
         final List<String> pyPaths = new ArrayList<>();
         for (String p3 : paths) if (p3.toLowerCase().endsWith(".py")) pyPaths.add(p3);
-        new AlertDialog.Builder(this)
+        new GlassDialog(this)
                 .setTitle(im.name)
                 .setView(sv)
                 .setNeutralButton("自检", (d, w) -> selfCheck(baseDir, pyPaths, im.content))
@@ -1168,7 +1168,7 @@ public class SettingsActivity extends Activity {
         tv.setText(buf.toString());
         final ScrollView sv2 = new ScrollView(this);
         sv2.addView(tv);
-        final AlertDialog d2 = new AlertDialog.Builder(this)
+        final GlassDialog d2 = new GlassDialog(this)
                 .setTitle("技能自检")
                 .setView(sv2)
                 .setPositiveButton("复制", (d, w) -> {
@@ -1463,7 +1463,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private void post2(final TextView tv, final StringBuilder buf, final AlertDialog d) {
+    private void post2(final TextView tv, final StringBuilder buf, final GlassDialog d) {
         final String txt = buf.toString();
         runOnUiThread(() -> {
             if (tv != null) tv.setText(txt);
@@ -1546,7 +1546,7 @@ public class SettingsActivity extends Activity {
         tv.setPadding(dp(14), dp(10), dp(14), dp(6));
         ScrollView sv = new ScrollView(this);
         sv.addView(tv);
-        new AlertDialog.Builder(this)
+        new GlassDialog(this)
                 .setTitle("运行详情")
                 .setView(sv)
                 .setPositiveButton("复制", (d, w) -> {
@@ -1809,7 +1809,7 @@ public class SettingsActivity extends Activity {
         clp.leftMargin = dp(8);
         btns.addView(copyBtn, clp);
 
-        final AlertDialog dlg = new AlertDialog.Builder(this)
+        final GlassDialog dlg = new GlassDialog(this)
                 .setTitle("运行 Python 脚本")
                 .setView(wrap)
                 .setNegativeButton("关闭", null)
@@ -2025,7 +2025,7 @@ public class SettingsActivity extends Activity {
             tv.setPadding(dp(14), dp(10), dp(14), dp(6));
             ScrollView sv = new ScrollView(this);
             sv.addView(tv);
-            new AlertDialog.Builder(this)
+            new GlassDialog(this)
                     .setTitle(f.getName())
                     .setView(sv)
                     .setPositiveButton("关闭", null)

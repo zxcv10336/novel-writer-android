@@ -296,7 +296,7 @@ public class ReaderActivity extends Activity {
     }
 
     private void showCatalog() {
-        AlertDialog.Builder b = new Theme.DialogBuilder(this);
+        GlassDialog b = new GlassDialog(this);
         b.setTitle("目录 · " + bookTitle);
         b.setItems(chapters, (dialog, which) -> { cur = which; showChapter(); });
         b.setNegativeButton("取消", null);

@@ -610,7 +610,7 @@ public class RewriteActivity extends Activity {
                 return;
             }
             if (originals != null && originals.length > 0) {
-                new Theme.DialogBuilder(this)
+                new GlassDialog(this)
                         .setTitle("粘贴会替换当前进度")
                         .setMessage("当前有 " + chapters.size() + " 章 / " + originals.length
                                 + " 句（已改写 " + countRewritten() + " 句），继续会清空这次改写内容。")
@@ -660,7 +660,7 @@ public class RewriteActivity extends Activity {
     /** 导入会覆盖当前进度，先确认 */
     private void confirmImportReplace() {
         if (originals != null && originals.length > 0) {
-            new Theme.DialogBuilder(this)
+            new GlassDialog(this)
                     .setTitle("导入会替换当前进度")
                     .setMessage("当前有 " + chapters.size() + " 章 / " + originals.length
                             + " 句的进度（已改写 " + countRewritten() + " 句）。继续导入会清空这次改写内容，进度文件也会重建。")
@@ -696,9 +696,10 @@ public class RewriteActivity extends Activity {
         if (uris == null || uris.isEmpty()) return;
         if (importing) { Toast.makeText(this, "正在处理上一次导入，请稍等", Toast.LENGTH_SHORT).show(); return; }
         importing = true;
-        final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
-        pd.setMessage("正在读取 " + uris.size() + " 份文稿，离线分章中…");
-        pd.setCancelable(false);
+        final GlassDialog pd = new GlassDialog(this)
+                .setTitle("正在导入")
+                .setMessage("正在读取 " + uris.size() + " 份文稿，离线分章中…")
+                .setCancelable(false);
         pd.show();
         final int chunk = chunkSetting();
         new Thread(() -> {
@@ -766,9 +767,10 @@ public class RewriteActivity extends Activity {
     private void segmentAsync(final String text, final String book) {
         if (importing) return;
         importing = true;
-        final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
-        pd.setMessage("离线 AI 正在分章切句…");
-        pd.setCancelable(false);
+        final GlassDialog pd = new GlassDialog(this)
+                .setTitle("正在分章")
+                .setMessage("离线 AI 正在分章切句…")
+                .setCancelable(false);
         pd.show();
         final int chunk = chunkSetting();
         new Thread(() -> {
@@ -854,7 +856,7 @@ public class RewriteActivity extends Activity {
         if (originals == null || originals.length == 0) return;
         final String[] items = {"自动识别章节标题", "按约 1500 字分段", "按约 2500 字分段", "按约 4000 字分段"};
         final int[] vals = {0, 1500, 2500, 4000};
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("重新离线分段")
                 .setItems(items, (d, which) -> {
                     int v = vals[which];
@@ -867,9 +869,10 @@ public class RewriteActivity extends Activity {
                     final String all = sb.toString();
                     if (importing) return;
                     importing = true;
-                    final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
-                    pd.setMessage("重新分段中…");
-                    pd.setCancelable(false);
+                    final GlassDialog pd = new GlassDialog(this)
+                            .setTitle("正在重新分段")
+                            .setMessage("重新分段中…")
+                            .setCancelable(false);
                     pd.show();
                     new Thread(() -> {
                         ChapterSplitter.Result r = ChapterSplitter.split(all, "",
@@ -1025,7 +1028,7 @@ public class RewriteActivity extends Activity {
         clp.topMargin = dp(20);
         box.addView(clear, clp);
         clear.setOnClickListener(v -> {
-            new Theme.DialogBuilder(this)
+            new GlassDialog(this)
                     .setTitle("清空全部数据")
                     .setMessage("会删除原文、改写和章节进度文件，无法恢复。建议先导出 TXT 备份。")
                     .setPositiveButton("确认清空", (d, w) -> {
@@ -1875,7 +1878,7 @@ public class RewriteActivity extends Activity {
         ilp.topMargin = dp(6);
         wrap.addView(introEt, ilp);
 
-        AlertDialog.Builder bd = new Theme.DialogBuilder(this)
+        GlassDialog bd = new GlassDialog(this)
                 .setTitle("存入我的作品")
                 .setView(wrap)
                 .setPositiveButton("新建作品", (d, w) -> {
@@ -1895,7 +1898,7 @@ public class RewriteActivity extends Activity {
                     int n = rw[i].textChapters == null ? 0 : rw[i].textChapters.length;
                     names[i] = rw[i].displayTitle() + "（已有 " + n + " 章）";
                 }
-                new Theme.DialogBuilder(this)
+                new GlassDialog(this)
                         .setTitle("追加到哪本书")
                         .setItems(names, (dd, which) -> {
                             String ct = titleEt.getText().toString().trim();
@@ -1961,7 +1964,7 @@ public class RewriteActivity extends Activity {
         nlp.topMargin = dp(10);
         wrap.addView(nameEt, nlp);
 
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("本章改写完成")
                 .setMessage("共 " + originals.length + " 句，已改写 " + countRewritten()
                         + " 句。确认文件名后可保存为 TXT。")
@@ -2005,7 +2008,7 @@ public class RewriteActivity extends Activity {
         nlp.topMargin = dp(10);
         wrap.addView(nameEt, nlp);
 
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("自定义保存")
                 .setMessage("把当前已改写的全文导出为 TXT。文件名可用章节名，也可自己起。")
                 .setView(wrap)
@@ -2024,7 +2027,7 @@ public class RewriteActivity extends Activity {
 
     /** 清除本次数据（原文 + 改写 + 进度文件） */
     private void confirmClear() {
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("清除本次数据？")
                 .setMessage("会删除原文、全部改写内容和两个进度文件，删除后无法恢复。\n已导出的 TXT 不受影响。")
                 .setPositiveButton("确定清除", (d, w) -> {

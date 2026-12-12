@@ -1,5 +1,6 @@
 package com.novel.writer.drama;
 
+import com.novel.writer.GlassDialog;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
 import android.view.Gravity;
@@ -50,7 +51,7 @@ public class StoryboardActivity extends DramaBase {
             return;
         }
 
-        final android.app.AlertDialog d = progressDialog("正在拆分镜");
+        final GlassDialog d = progressDialog("正在拆分镜");
         new Thread(() -> {
             DramaModel.Analysis a = DramaAnalyzer.analyze(book.content);
             List<String> names = new ArrayList<>();
@@ -223,12 +224,12 @@ public class StoryboardActivity extends DramaBase {
     private void polish() {
         if (script == null || script.shots.isEmpty()) return;
         if (!ai.textReady()) {
-            new Theme.DialogBuilder(this).setTitle("还没配置 AI")
+            new GlassDialog(this).setTitle("还没配置 AI")
                     .setMessage("去「软件设置 → AI 设置」填好接口和 Key 再来。\n现在这份分镜是本地规则生成的，可以直接导出使用。")
                     .setPositiveButton("知道了", null).show();
             return;
         }
-        final android.app.AlertDialog d = progressDialog("AI 润色分镜");
+        final GlassDialog d = progressDialog("AI 润色分镜");
         new Thread(() -> {
             int total = script.shots.size();
             int done = 0;
@@ -275,7 +276,7 @@ public class StoryboardActivity extends DramaBase {
 
     private void exportMenu() {
         String[] items = new String[]{"导出 Markdown 分镜表", "导出 JSON（结构化）", "复制为纯文本"};
-        new Theme.DialogBuilder(this).setTitle("导出")
+        new GlassDialog(this).setTitle("导出")
                 .setItems(items, (d, which) -> {
                     if (which == 0) exportFile(true);
                     else if (which == 1) exportFile(false);
@@ -289,7 +290,7 @@ public class StoryboardActivity extends DramaBase {
             File f = new File(store.exportDir(), base + (md ? "_分镜表.md" : "_分镜表.json"));
             String content = md ? DramaGen.toMarkdown(script) : DramaModel.dramaToJson(script);
             DramaStore.writeText(f, content);
-            new Theme.DialogBuilder(this).setTitle("已导出")
+            new GlassDialog(this).setTitle("已导出")
                     .setMessage(f.getAbsolutePath() + "\n\n" + content.length() + " 字")
                     .setPositiveButton("知道了", null).show();
             AppLog.log(this, AppLog.SYS, "导出短剧分镜：" + f.getName());

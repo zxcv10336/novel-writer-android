@@ -1,5 +1,6 @@
 package com.novel.writer.drama;
 
+import com.novel.writer.GlassDialog;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -44,7 +45,7 @@ public class DramaBookActivity extends DramaBase {
             box.addView(para("这本书不在了，返回书架重新导入。", 12f, SUB));
             return;
         }
-        final android.app.AlertDialog d = progressDialog("正在解析");
+        final GlassDialog d = progressDialog("正在解析");
         new Thread(() -> {
             DramaModel.Analysis a = DramaAnalyzer.analyze(book.content);
             runOnUiThread(() -> {
@@ -177,7 +178,7 @@ public class DramaBookActivity extends DramaBase {
                 sb.append(d.speaker).append("（").append(d.emotion).append("）：").append(d.line).append("\n");
             }
         }
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle(s.title)
                 .setMessage(sb.toString())
                 .setPositiveButton("关闭", null)
@@ -235,7 +236,7 @@ public class DramaBookActivity extends DramaBase {
             java.io.File f = new java.io.File(store.exportDir(),
                     book.title.replaceAll("[\\\\/:*?\"<>|]", "_") + "_解析.json");
             DramaStore.writeText(f, root.toString(2));
-            new Theme.DialogBuilder(this).setTitle("已导出")
+            new GlassDialog(this).setTitle("已导出")
                     .setMessage(f.getAbsolutePath())
                     .setPositiveButton("知道了", null).show();
         } catch (Exception e) {
@@ -256,7 +257,7 @@ public class DramaBookActivity extends DramaBase {
             java.io.File f = new java.io.File(store.exportDir(),
                     book.title.replaceAll("[\\\\/:*?\"<>|]", "_") + "_互动剧.json");
             DramaStore.writeText(f, DramaModel.gameToJson(g));
-            new Theme.DialogBuilder(this).setTitle("已导出")
+            new GlassDialog(this).setTitle("已导出")
                     .setMessage(f.getAbsolutePath() + "\n\n" + g.nodes.size() + " 个节点 / " + g.endingCount() + " 个结局")
                     .setPositiveButton("知道了", null).show();
         } catch (Exception e) {
@@ -265,7 +266,7 @@ public class DramaBookActivity extends DramaBase {
     }
 
     private void confirmDelete() {
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("删除《" + book.title + "》")
                 .setMessage("书架里的书、存档与配图都会删掉，原 TXT 不动。")
                 .setPositiveButton("删除", (d, w) -> {

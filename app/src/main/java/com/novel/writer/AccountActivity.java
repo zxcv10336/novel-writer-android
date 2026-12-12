@@ -714,7 +714,7 @@ public class AccountActivity extends Activity {
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         panel.addView(newPwd, new LinearLayout.LayoutParams(-1, -2));
 
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("修改密码")
                 .setView(panel)
                 .setPositiveButton("保存", (d, w) -> {
@@ -730,7 +730,7 @@ public class AccountActivity extends Activity {
     }
 
     private void confirmLogout() {
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("退出登录")
                 .setMessage("确定要退出当前账号吗？本机数据不会删除，重新登录即可继续。")
                 .setPositiveButton("退出", (d, w) -> {
@@ -804,7 +804,7 @@ public class AccountActivity extends Activity {
 
     private void buildFooter(LinearLayout box) {
         TextView f = new TextView(this);
-        f.setText("小说写作助手 v2.27 · 纯原生 · 本地数据库 + 第三方 AI 直连");
+        f.setText("小说写作助手 v2.28 · 纯原生 · 本地数据库 + 第三方 AI 直连");
         f.setTextSize(Theme.fs(9.5f));
         f.setTextColor(DIM);
         f.setGravity(Gravity.CENTER);

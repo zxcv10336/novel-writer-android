@@ -1,5 +1,6 @@
 package com.novel.writer.drama;
 
+import com.novel.writer.GlassDialog;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -100,7 +101,7 @@ public class DramaActivity extends DramaBase {
                 startActivity(i);
             });
             c.setOnLongClickListener(v -> {
-                new Theme.DialogBuilder(this).setTitle("删除《" + b.title + "》")
+                new GlassDialog(this).setTitle("删除《" + b.title + "》")
                         .setMessage("只删书架里的这本，原文件不动。")
                         .setPositiveButton("删除", (d, w) -> {
                             store.delete(b.id);
@@ -148,7 +149,7 @@ public class DramaActivity extends DramaBase {
     }
 
     private void importUri(Uri uri) {
-        final android.app.AlertDialog d = progressDialog("正在导入");
+        final GlassDialog d = progressDialog("正在导入");
         new Thread(() -> {
             try {
                 InputStream in = getContentResolver().openInputStream(uri);
@@ -171,7 +172,7 @@ public class DramaActivity extends DramaBase {
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     d.dismiss();
-                    new Theme.DialogBuilder(this).setTitle("导入失败")
+                    new GlassDialog(this).setTitle("导入失败")
                             .setMessage(String.valueOf(e.getMessage()))
                             .setPositiveButton("知道了", null).show();
                 });
@@ -219,7 +220,7 @@ public class DramaActivity extends DramaBase {
 
         ScrollView sv = new ScrollView(this);
         sv.addView(wrap);
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("粘贴文本")
                 .setView(sv)
                 .setPositiveButton("导入", (d, w) -> {
@@ -252,7 +253,7 @@ public class DramaActivity extends DramaBase {
                     ? b.outline.title : (b.genreName == null || b.genreName.isEmpty() ? "未命名作品" : b.genreName + "作品");
             names[i] = title + " · " + (b.textChapters == null ? 0 : b.textChapters.length) + " 章";
         }
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("从我的作品导入")
                 .setItems(names, (d, which) -> {
                     AppState.Book b = books[which];

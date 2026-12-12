@@ -813,7 +813,7 @@ public class UpdateChecker {
                         if (dl.cancelled) return;
                         if (error != null) {
                             AppLog.log(a, AppLog.SYS, "更新包下载失败：" + error);
-                            new Theme.DialogBuilder(a)
+                            new GlassDialog(a)
                                     .setTitle("下载没有完成")
                                     .setMessage(error + "\n\n可以到发布页用浏览器下载安装。")
                                     .setPositiveButton("打开发布页", (dd, w) -> openUrl(a, r.htmlUrl))
@@ -825,7 +825,7 @@ public class UpdateChecker {
                         if (android.os.Build.VERSION.SDK_INT >= 26
                                 && !a.getPackageManager().canRequestPackageInstalls()) {
                             Toast.makeText(a, "已下载，还差允许安装这一步", Toast.LENGTH_LONG).show();
-                            new Theme.DialogBuilder(a)
+                            new GlassDialog(a)
                                     .setTitle("还差一步：允许安装")
                                     .setMessage("更新包已下好。系统要求先允许本软件安装应用，装完可以在系统设置里关掉。")
                                     .setPositiveButton("去设置", (dd, w) -> {

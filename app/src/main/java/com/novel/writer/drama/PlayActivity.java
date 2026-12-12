@@ -1,5 +1,6 @@
 package com.novel.writer.drama;
 
+import com.novel.writer.GlassDialog;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Bitmap;
@@ -177,7 +178,7 @@ public class PlayActivity extends Activity {
     }
 
     private void start() {
-        final android.app.AlertDialog d = progress("正在搭舞台");
+        final GlassDialog d = progress("正在搭舞台");
         new Thread(() -> {
             DramaModel.GameScript g = null;
             String cached = store.loadGame(book.id, GAME_VERSION);
@@ -385,7 +386,7 @@ public class PlayActivity extends Activity {
     }
 
     private void confirmRestart() {
-        new Theme.DialogBuilder(this).setTitle("从头开始")
+        new GlassDialog(this).setTitle("从头开始")
                 .setMessage("会清掉这本书的存档，重新从第一场开始。")
                 .setPositiveButton("重来", (d, w) -> {
                     store.clearSaves(book.id);
@@ -401,12 +402,12 @@ public class PlayActivity extends Activity {
     private void enhance() {
         if (game == null || node == null) return;
         if (!ai.textReady()) {
-            new Theme.DialogBuilder(this).setTitle("还没配置 AI")
+            new GlassDialog(this).setTitle("还没配置 AI")
                     .setMessage("去「软件设置 → AI 设置」填接口和 Key。没配置也能玩，只是支线文字是本地模板。")
                     .setPositiveButton("知道了", null).show();
             return;
         }
-        final android.app.AlertDialog d = progress("AI 增强剧情");
+        final GlassDialog d = progress("AI 增强剧情");
         new Thread(() -> {
             try {
                 String hint = book.content.length() > 800 ? book.content.substring(0, 800) : book.content;
@@ -435,12 +436,12 @@ public class PlayActivity extends Activity {
     private void drawArt() {
         if (node == null) return;
         if (!ai.imageReady()) {
-            new Theme.DialogBuilder(this).setTitle("还没配置生图")
+            new GlassDialog(this).setTitle("还没配置生图")
                     .setMessage("在「解析」页底部填生图模型（例如 doubao-seedream-4-0-250828），并确认接口支持 /images/generations。\n没配置也能看画面，用的是内置程序化插画。")
                     .setPositiveButton("知道了", null).show();
             return;
         }
-        final android.app.AlertDialog d = progress("正在出图");
+        final GlassDialog d = progress("正在出图");
         final String nodeId = node.id;
         final String prompt = (node.visual == null || node.visual.isEmpty() ? node.location : node.visual)
                 + "，电影感，柔焦，暗调，16:9";
@@ -462,14 +463,14 @@ public class PlayActivity extends Activity {
         }, "drama-art").start();
     }
 
-    private android.app.AlertDialog progress(String title) {
-        android.app.AlertDialog d = new Theme.DialogBuilder(this).setTitle(title)
+    private GlassDialog progress(String title) {
+        GlassDialog d = new GlassDialog(this).setTitle(title)
                 .setMessage("准备中…").setCancelable(false).create();
         d.show();
         return d;
     }
 
-    private void setMsg(android.app.AlertDialog d, String s) {
+    private void setMsg(GlassDialog d, String s) {
         runOnUiThread(() -> {
             if (d != null && d.isShowing()) d.setMessage(s);
         });

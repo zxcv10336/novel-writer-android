@@ -146,7 +146,7 @@ public class SeedRestore {
         String when = new SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(new Date(time));
         String sizeStr = String.format(Locale.CHINA, "%.1f MB", size / 1048576.0);
         prefs(act).edit().putBoolean(K_OFFER_DONE, true).apply();
-        new AlertDialog.Builder(act)
+        new GlassDialog(act)
                 .setTitle("发现之前的备份")
                 .setMessage("检测到备份：" + name + "\n" + when + " · " + sizeStr
                         + "\n\n现在书架是空的，要不要把这份备份恢复进来？恢复后会自动重启，进度就接上了。")
@@ -157,7 +157,7 @@ public class SeedRestore {
 
     /** 手动从某个备份文件/流恢复（带进度与重启） */
     public static void restoreFrom(final Activity act, final Uri uri) {
-        final AlertDialog dlg = new AlertDialog.Builder(act)
+        final GlassDialog dlg = new GlassDialog(act)
                 .setTitle("正在恢复")
                 .setMessage("准备中…")
                 .setCancelable(false)
@@ -170,7 +170,7 @@ public class SeedRestore {
             act.runOnUiThread(() -> {
                 if (dlg.isShowing()) dlg.dismiss();
                 if (!info.ok) {
-                    new AlertDialog.Builder(act)
+                    new GlassDialog(act)
                             .setTitle("恢复失败")
                             .setMessage(info.error)
                             .setPositiveButton("知道了", null)
@@ -178,7 +178,7 @@ public class SeedRestore {
                     return;
                 }
                 AppLog.log(act, AppLog.SYS, "从备份恢复完成：v" + info.version);
-                new AlertDialog.Builder(act)
+                new GlassDialog(act)
                         .setTitle("恢复完成")
                         .setMessage("已恢复 " + info.novels + " 本作品 / " + info.chars + " 字 · "
                                 + info.skills + " 个 Skill。\n\n需要重启一次让设置生效。")
@@ -204,11 +204,11 @@ public class SeedRestore {
                     .format(new Date((Long) b[3]));
             items[i] = b[0] + "\n" + when + " · " + String.format(Locale.CHINA, "%.1f MB", (Long) b[2] / 1048576.0);
         }
-        new AlertDialog.Builder(act)
+        new GlassDialog(act)
                 .setTitle("下载里的备份")
                 .setItems(items, (d, which) -> {
                     Object[] b = list.get(which);
-                    new AlertDialog.Builder(act)
+                    new GlassDialog(act)
                             .setTitle("恢复这份备份？")
                             .setMessage("会用 " + b[0] + " 覆盖当前全部数据，确定继续？")
                             .setPositiveButton("恢复", (d2, w2) -> restoreFrom(act, (Uri) b[1]))

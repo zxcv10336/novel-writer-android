@@ -245,7 +245,7 @@ public class MainActivity extends Activity {
             logoutTv.setTextSize(sz(12));
             logoutTv.setPadding(dp(8), dp(4), dp(4), dp(4));
             logoutTv.setOnClickListener(v -> {
-                new Theme.DialogBuilder(this)
+                new GlassDialog(this)
                     .setTitle("退出登录")
                     .setMessage("确定要退出登录吗？")
                     .setPositiveButton("退出", (d, w) -> {
@@ -840,7 +840,7 @@ public class MainActivity extends Activity {
     private void bookManageDialog(final int idx, final AppState.Book b) {
         String[] items = {"修改书名", "修改简介", "更换封面", "导出作品（TXT + 简介 + 封面）",
                 "继续写这本", "拆书分析", "删除作品"};
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("《" + b.displayTitle() + "》")
                 .setItems(items, (d, which) -> {
                     switch (which) {
@@ -880,7 +880,7 @@ public class MainActivity extends Activity {
         hlp.topMargin = dp(6);
         wrap.addView(hint, hlp);
 
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("修改书名")
                 .setView(wrap)
                 .setPositiveButton("保存", (d, w) -> {
@@ -910,7 +910,7 @@ public class MainActivity extends Activity {
         wrap.setPadding(dp(20), dp(4), dp(20), dp(0));
         wrap.addView(et, new LinearLayout.LayoutParams(-1, -2));
 
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
                 .setTitle("修改简介")
                 .setView(wrap)
                 .setPositiveButton("保存", (d, w) -> {
@@ -941,7 +941,7 @@ public class MainActivity extends Activity {
         try {
             java.io.File dir = WorkShelf.export(this, b);
             String path = dir.getAbsolutePath();
-            new Theme.DialogBuilder(this)
+            new GlassDialog(this)
                     .setTitle("导出完成")
                     .setMessage("《" + b.displayTitle() + "》已导出到：\n" + path
                             + "\n\n包含：" + b.displayTitle() + ".txt（书名/作者/流派/简介/全部正文）、"
@@ -4348,7 +4348,7 @@ public class MainActivity extends Activity {
 
     private void showUserEditDialog(android.widget.ImageView avatarView, TextView nameView) {
         String[] items = {"修改昵称", "从图库选择头像", "恢复默认头像", "取消"};
-        new Theme.DialogBuilder(this)
+        new GlassDialog(this)
             .setTitle("账号设置")
             .setItems(items, (d, which) -> {
                 if (which == 0) {
@@ -4357,7 +4357,7 @@ public class MainActivity extends Activity {
                     AccountManager.Account acc = AccountManager.getCurrentAccount(this);
                     String oldName = acc != null ? (acc.nickname.isEmpty() ? acc.username : acc.nickname) : "";
                     et.setText(oldName);
-                    new Theme.DialogBuilder(this)
+                    new GlassDialog(this)
                         .setTitle("修改昵称")
                         .setView(et)
                         .setPositiveButton("保存", (d2, w) -> {

@@ -634,6 +634,7 @@ public class PrefsActivity extends Activity {
         lhlp.bottomMargin = dp(2);
         box.addView(logFoldHint, lhlp);
         String[][] logs = {
+                {"v2.28", "全软件弹窗统一。以前各处对话框用的是系统 AlertDialog：白底、直角、按钮挤在右下角，和检查更新那套玻璃卡片完全两种长相。现在新增一个统一的 GlassDialog，替掉了全部 60 多处弹窗——启动提示、备份与恢复、Skill 导入、自检、文剧工坊、目录与改写等等。外观与检查更新一致：同一张玻璃圆角卡片、同样的 88% 屏宽与留白；标题加粗，正文超长自动变成可滚动区（最高约半屏），不再顶出屏幕；按钮分层，主操作整行渐变在上，取消/关闭并排在下面，单按钮的对话框就是整行浅底。选项列表也换成卡片里的分栏行，点完即关。进度类弹窗保持不可取消，只把白底换成同一套卡片。"},
                 {"v2.27", "修两处更新流程的问题。① 打开软件却不弹提醒：前一版判断「缓存 6 小时内就跳过联网」，手动检查过一次之后，新版本在这 6 小时里发出来就完全看不到；而且启动检查写回了已经过期的配置对象，缓存和「已提醒」标记都存不住。现在启动时先看缓存，再按「距上次检查 10 分钟」决定要不要重新查，写回时重新取当前配置对象，新版本发出来最多 10 分钟就能被提醒；弹窗还会等首屏铺好再出，不会和教程页、恢复提示抢焦点。② 下载完不打开安装器：原来走 PackageInstaller 静默会话，系统需要用户确认时只把结果丢进一条没人接的广播，界面上什么都不发生。现在改成用 content:// 拉起系统安装界面（新增一个只读的小文件提供者，只认应用自己的目录、越界一律拒绝），PackageInstaller 只作兜底；没开「安装未知应用」时会先弹一个说明并带「去设置」按钮，不再让你以为是下载失败。安装包同时后台另存一份到「下载」，装不上也能手动点。"},
                 {"v2.26", "软件设置的两处收尾。关注我的四个入口按各自的主色着色：酷安绿、微博橙、小红书红、邮箱黄，底色是主色淡淡一层、描边稍深、文字用主色，四块并排时一眼能分清。检查更新卡片里那个「发布页」按钮删掉了——它和按钮下方「检查更新」挤在一行，功能又与关于区的「源码与版本」重复；现在卡片里只留一个整行的「检查更新」，要看发布页点关于区的仓库入口即可。"},
                 {"v2.25", "更新包下载提速。以前是一条连接从头读到尾，GitHub 在国内常把单连接压在几十到一百多 KB/s，17 MB 的包要等好几分钟。现在：① 改成 6 条连接分段并行，各自用 Range 写自己的区间，最后正好拼成整包，单连接被限速时能叠出几倍速度；② 每条连接断了自动从断点续传，最多重试三次，弱网不至于从头再来；③ 直连前 6 秒平均低于 200 KB/s 就判定为慢，自动换加速线路重试，换线后仍会校验大小、包名与安装包签名，对不上照样拒装；④ 进度条旁边实时显示速度，卡住还是正常一眼能看出，标题下也标了分段数。安装包校验仍是大小、包名、签名三道，镜像与直连一视同仁。"},
@@ -897,7 +898,7 @@ public class PrefsActivity extends Activity {
                 if (err != null) {
                     upNow.setText("这次没查成：" + err);
                     AppLog.log(PrefsActivity.this, AppLog.SYS, "检查更新失败：" + err);
-                    new Theme.DialogBuilder(PrefsActivity.this)
+                    new GlassDialog(PrefsActivity.this)
                             .setTitle("检查失败")
                             .setMessage(err + "\n\n多为网络不通或 GitHub 接口临时限流，不影响写作；"
                                     + "也可以直接去发布页看。")
@@ -942,7 +943,7 @@ public class PrefsActivity extends Activity {
         aboutRow.addView(aboutTextCol, atcl);
 
         TextView aboutName = new TextView(this);
-        aboutName.setText("小说写作助手 v2.27");
+        aboutName.setText("小说写作助手 v2.28");
         aboutName.setTextColor(TEXT);
         aboutName.setTextSize(sz(16));
         aboutName.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -1080,7 +1081,7 @@ public class PrefsActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_BACKUP && resultCode == RESULT_OK && data != null && data.getData() != null) {
             final android.net.Uri uri = data.getData();
-            new AlertDialog.Builder(this)
+            new GlassDialog(this)
                     .setTitle("确认恢复")
                     .setMessage("恢复会用备份里的内容覆盖当前全部数据：作品、对话、拆书结果、AI 配置、账号、Skill、主题设置。当前数据不会自动留存，建议先备份一份。")
                     .setPositiveButton("覆盖并恢复", (d, w) -> doRestore(uri))
@@ -1119,7 +1120,7 @@ public class PrefsActivity extends Activity {
     // ================= 备份 / 恢复 =================
 
     private void doSeedApk(final TextView lastView) {
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        final GlassDialog dlg = new GlassDialog(this)
                 .setTitle("正在生成自带数据的安装包")
                 .setMessage("准备中…")
                 .setCancelable(false)
@@ -1132,7 +1133,7 @@ public class PrefsActivity extends Activity {
             runOnUiThread(() -> {
                 if (dlg.isShowing()) dlg.dismiss();
                 if (!r.ok) {
-                    new android.app.AlertDialog.Builder(this)
+                    new GlassDialog(this)
                             .setTitle("生成失败")
                             .setMessage(r.error)
                             .setPositiveButton("知道了", null)
@@ -1153,7 +1154,7 @@ public class PrefsActivity extends Activity {
                 sb.append("下一步：点「立即安装」，系统会覆盖安装这个包并保留数据。\n");
                 sb.append("换手机：把这个 APK 拷过去安装，第一次打开自动导入，不用再选备份文件。\n");
                 sb.append("注意：签名密钥换成了软件专属密钥，旧版本（v2.18 及以前）装了本包会提示签名不一致，需要先卸载旧版再装。");
-                new android.app.AlertDialog.Builder(this)
+                new GlassDialog(this)
                         .setTitle("安装包已生成")
                         .setMessage(sb.toString())
                         .setPositiveButton("立即安装", (d, w) -> SeedApk.install(this, r.file))
@@ -1164,7 +1165,7 @@ public class PrefsActivity extends Activity {
     }
 
     private void doBackup(final TextView lastView) {
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        final GlassDialog dlg = new GlassDialog(this)
                 .setTitle("正在备份")
                 .setMessage("准备中…")
                 .setCancelable(false)
@@ -1182,7 +1183,7 @@ public class PrefsActivity extends Activity {
                 if (dlg.isShowing()) dlg.dismiss();
                 if (!info.ok) {
                     AppLog.log(this, AppLog.SYS, "备份失败：" + info.error);
-                    new android.app.AlertDialog.Builder(this)
+                    new GlassDialog(this)
                             .setTitle("备份失败")
                             .setMessage(info.error)
                             .setPositiveButton("知道了", null)
@@ -1209,7 +1210,7 @@ public class PrefsActivity extends Activity {
                 sb.append("\n换手机：装同一个 APK → 软件设置 → 从备份恢复 → 选这个 zip。");
                 final String path = info.publicPath.isEmpty()
                         ? (info.file == null ? "" : info.file.getAbsolutePath()) : info.publicPath;
-                new android.app.AlertDialog.Builder(this)
+                new GlassDialog(this)
                         .setTitle("备份完成")
                         .setMessage(sb.toString())
                         .setPositiveButton("复制路径", (d, w) -> {
@@ -1236,7 +1237,7 @@ public class PrefsActivity extends Activity {
     }
 
     private void doRestore(final android.net.Uri uri) {
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+        final GlassDialog dlg = new GlassDialog(this)
                 .setTitle("正在恢复")
                 .setMessage("准备中…")
                 .setCancelable(false)
@@ -1250,7 +1251,7 @@ public class PrefsActivity extends Activity {
                 if (dlg.isShowing()) dlg.dismiss();
                 if (!info.ok) {
                     AppLog.log(this, AppLog.SYS, "恢复失败：" + info.error);
-                    new android.app.AlertDialog.Builder(this)
+                    new GlassDialog(this)
                             .setTitle("恢复失败")
                             .setMessage(info.error)
                             .setPositiveButton("知道了", null)
@@ -1258,7 +1259,7 @@ public class PrefsActivity extends Activity {
                     return;
                 }
                 AppLog.log(this, AppLog.SYS, "恢复完成：来自 v" + info.version + " 的备份");
-                new android.app.AlertDialog.Builder(this)
+                new GlassDialog(this)
                         .setTitle("恢复完成")
                         .setMessage("已恢复 v" + info.version + " 的备份：\n"
                                 + info.novels + " 本作品 / " + info.chars + " 字 · "
@@ -1301,7 +1302,7 @@ public class PrefsActivity extends Activity {
         final ScrollView sv = new ScrollView(this);
         sv.addView(tv);
         final SelfCheck sc = new SelfCheck(this);
-        final AlertDialog dlg = new AlertDialog.Builder(this)
+        final GlassDialog dlg = new GlassDialog(this)
                 .setTitle("全功能自检")
                 .setView(sv)
                 .setPositiveButton("复制结果", (d, w) -> {
