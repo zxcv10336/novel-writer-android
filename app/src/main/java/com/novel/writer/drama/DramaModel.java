@@ -40,6 +40,11 @@ final class DramaModel {
         List<String> characters = new ArrayList<>();
         List<String> paragraphs = new ArrayList<>();
         List<Dialogue> dialogues = new ArrayList<>();
+        boolean explicitTime;          // 原文里有没有明确的时间词
+        boolean dayJump;               // 原文里有没有“次日/三日后”这类跨日提示
+        int timeSlot;                  // 连续时间片，跨日 +1，用来判断时间有没有倒退
+        String bridge = "";            // 承接 / 时间 / 空间 / 时空
+        String prevTail = "";          // 上一场结尾的落点，供 AI 与本地出稿接力
     }
 
     static class Analysis {
@@ -60,6 +65,8 @@ final class DramaModel {
         int seconds;
         String mood;
         String prompt;
+        String tag = "";               // 转场 / 人物首现 / 承接
+        String head = "";              // 场首标题，如「第3场 · 客栈 · 黄昏」
     }
 
     static class DramaScript {

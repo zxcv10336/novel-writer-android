@@ -23,7 +23,9 @@ public class StoryboardActivity extends DramaBase {
     private DramaStore store;
     private DramaAI ai;
     private DramaModel.Book book;
+    private DramaModel.Analysis analysis;
     private DramaModel.DramaScript script;
+    private List<DramaFlow.Issue> issues = new ArrayList<>();
     private int shown;
 
     private LinearLayout listBox;
@@ -51,18 +53,35 @@ public class StoryboardActivity extends DramaBase {
             return;
         }
 
+        DramaModel.Analysis cached = DramaCache.get(book.id);
+        if (cached != null) {
+            analysis = cached;
+            script = DramaGen.build(book.title, cached.chapters, cached.scenes, namesOf(cached));
+            issues = DramaFlow.check(script);
+            renderScript();
+            return;
+        }
         final GlassDialog d = progressDialog("正在拆分镜");
         new Thread(() -> {
             DramaModel.Analysis a = DramaAnalyzer.analyze(book.content);
+            DramaCache.put(book.id, a);
             List<String> names = new ArrayList<>();
             for (DramaModel.Character c : a.characters) names.add(c.name);
             DramaModel.DramaScript s = DramaGen.build(book.title, a.chapters, a.scenes, names);
             runOnUiThread(() -> {
                 d.dismiss();
+                analysis = a;
                 script = s;
+                issues = DramaFlow.check(s);
                 renderScript();
             });
         }, "drama-script").start();
+    }
+
+    private List<String> namesOf(DramaModel.Analysis a) {
+        List<String> names = new ArrayList<>();
+        for (DramaModel.Character c : a.characters) names.add(c.name);
+        return names;
     }
 
     private void renderScript() {
@@ -85,13 +104,24 @@ public class StoryboardActivity extends DramaBase {
         head.addView(statLine, slp);
         box.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
+        box.addView(link(issues.isEmpty()
+                ? "连贯性自检：没有发现断点 ›"
+                : "连贯性自检：" + issues.size() + " 处需要看一下 ›", v -> showFlow()));
+
+        int built = builtScenes();
+        int totalScenes = analysis == null ? built : analysis.scenes.size();
+        if (totalScenes > built) {
+            box.addView(link("续做下一段：第 " + (built + 1) + "–" + Math.min(built + 60, totalScenes) + " 场 ›",
+                    v -> extendTo()));
+        }
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
         rlp.topMargin = dp(12);
         box.addView(row, rlp);
 
-        android.widget.Button polish = primary("AI 润色画面", v -> polish());
+        android.widget.Button polish = primary("AI 通读润色", v -> polish());
         row.addView(polish, new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f));
         android.widget.Button exp = ghost("导出", v -> exportMenu());
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, dp(Theme.H_BTN), 1f);
@@ -113,7 +143,8 @@ public class StoryboardActivity extends DramaBase {
         int scenes = 0;
         for (DramaModel.Shot s : script.shots) scenes = Math.max(scenes, s.sceneNo);
         statLine.setText(scenes + " 场 · " + script.shots.size() + " 个镜头 · 约 "
-                + DramaGen.formatDuration(script.totalSeconds) + "\n人物：" + join(script.characters));
+                + DramaGen.formatDuration(script.totalSeconds) + "\n"
+                + DramaFlow.headline(script) + "\n人物：" + join(script.characters));
     }
 
     private String join(List<String> arr) {
@@ -131,7 +162,9 @@ public class StoryboardActivity extends DramaBase {
 
         int end = Math.min(script.shots.size(), shown + PAGE);
         for (int i = shown; i < end; i++) {
-            listBox.addView(shotCard(script.shots.get(i)));
+            DramaModel.Shot s = script.shots.get(i);
+            if (!s.head.isEmpty()) listBox.addView(sceneHead(s.head));
+            listBox.addView(shotCard(s));
         }
         shown = end;
 
@@ -176,7 +209,8 @@ public class StoryboardActivity extends DramaBase {
         top.addView(no, new LinearLayout.LayoutParams(dp(30), dp(24)));
 
         TextView size = new TextView(this);
-        size.setText("  " + s.size + " · " + s.seconds + "s · " + s.mood + " · 第" + s.sceneNo + "场");
+        size.setText("  " + s.size + (s.tag.isEmpty() ? "" : " · " + s.tag)
+                + " · " + s.seconds + "s · " + s.mood);
         size.setTextSize(sz(10.5f));
         size.setTextColor(SUB);
         top.addView(size, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -219,6 +253,80 @@ public class StoryboardActivity extends DramaBase {
         return c;
     }
 
+    private int builtScenes() {
+        int max = 0;
+        for (DramaModel.Shot s : script.shots) max = Math.max(max, s.sceneNo);
+        return max;
+    }
+
+    private void extendTo() {
+        if (analysis == null || script == null) return;
+        int built = builtScenes();
+        int pos = -1;
+        for (int i = 0; i < analysis.scenes.size(); i++) {
+            if (analysis.scenes.get(i).index == built) { pos = i + 1; break; }
+        }
+        if (pos < 0) pos = built;
+        final int from = pos;
+        final int to = Math.min(from + 60, analysis.scenes.size());
+        if (to <= from) return;
+        final GlassDialog d = progressDialog("正在续做下一段");
+        new Thread(() -> {
+            DramaGen.appendRange(script, book.title, analysis.chapters, analysis.scenes, from, to);
+            issues = DramaFlow.check(script);
+            runOnUiThread(() -> {
+                d.dismiss();
+                shown = 0;
+                renderScript();
+                toast("已续到第 " + analysis.scenes.get(to - 1).index + " 场");
+                AppLog.log(this, AppLog.AI, "短剧分镜续做 · " + book.title + " · 第" + from + "–" + to + "场");
+            });
+        }, "drama-more").start();
+    }
+
+    private TextView sceneHead(String head) {
+        TextView t = new TextView(this);
+        t.setText(head);
+        t.setTextSize(sz(12.5f));
+        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setTextColor(ACCENT);
+        t.setPadding(0, dp(16), 0, dp(2));
+        return t;
+    }
+
+    private void showFlow() {
+        StringBuilder sb = new StringBuilder();
+        if (issues.isEmpty()) {
+            sb.append("场与场都有交代：换空间补了转场，跨时间补了字幕，人物第一次开口前先露脸。\n\n"
+                    + "如果还想更像电视剧，可以点上面的「AI 通读润色」，让模型按上一场的结尾接着写每一场的画面。");
+        } else {
+            for (int i = 0; i < Math.min(20, issues.size()); i++) {
+                sb.append("· ").append(issues.get(i).text).append("\n");
+            }
+            if (issues.size() > 20) sb.append("… 还有 ").append(issues.size() - 20).append(" 处\n");
+            sb.append("\n这些是规则层面能看出来的接缝，导出前按提示补一两个过渡镜头就顺了。");
+        }
+        new GlassDialog(this).setTitle("连贯性自检")
+                .setMessage(sb.toString())
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private String bibleText() {
+        if (analysis == null) return "";
+        StringBuilder sb = new StringBuilder("人物：");
+        for (int i = 0; i < Math.min(10, analysis.characters.size()); i++) {
+            if (i > 0) sb.append("、");
+            sb.append(analysis.characters.get(i).name);
+        }
+        sb.append("；主要地点：");
+        for (int i = 0; i < Math.min(8, analysis.locations.size()); i++) {
+            if (i > 0) sb.append("、");
+            sb.append(analysis.locations.get(i));
+        }
+        return sb.toString();
+    }
+
     // ================= AI 润色 =================
 
     private void polish() {
@@ -229,39 +337,51 @@ public class StoryboardActivity extends DramaBase {
                     .setPositiveButton("知道了", null).show();
             return;
         }
-        final GlassDialog d = progressDialog("AI 润色分镜");
+        final GlassDialog d = progressDialog("AI 通读润色");
         new Thread(() -> {
             int total = script.shots.size();
-            int done = 0;
             try {
-                // 按场景切片，每段送一次，避免超长
+                String bible = bibleText();
+                String prevTail = "";
                 int i = 0;
+                int sceneDone = 0;
                 while (i < total) {
                     int sceneNo = script.shots.get(i).sceneNo;
                     List<DramaModel.Shot> group = new ArrayList<>();
                     StringBuilder text = new StringBuilder();
+                    String head = "";
                     while (i < total && script.shots.get(i).sceneNo == sceneNo) {
-                        group.add(script.shots.get(i));
+                        DramaModel.Shot sh = script.shots.get(i);
+                        if (!sh.head.isEmpty()) head = sh.head;
+                        group.add(sh);
+                        text.append(sh.visual).append(" ").append(sh.line == null ? "" : sh.line).append(" ");
                         i++;
                     }
-                    for (DramaModel.Shot s : group) {
-                        text.append(s.visual).append(" ").append(s.line == null ? "" : s.line).append(" ");
-                    }
-                    java.util.Map<Integer, String> patch = ai.polishShots(book.title, group, text.toString());
+                    java.util.Map<Integer, String> patch =
+                            ai.polishShots(book.title, group, head, text.toString(), bible, prevTail);
                     DramaGen.applyPolish(script, patch);
-                    done = i;
-                    final int dd = done;
+
+                    // 把本场最后一镜留给下一场当「刚过去的一段」，场与场才接得上
+                    DramaModel.Shot last = group.get(group.size() - 1);
+                    String patched = patch.get(last.no);
+                    prevTail = (patched != null && !patched.isEmpty() ? patched : last.visual)
+                            + (last.line == null || last.line.isEmpty() ? "" : " 「" + last.line + "」");
+
+                    sceneDone++;
+                    final int done = i;
+                    final int sc = sceneDone;
                     runOnUiThread(() -> {
-                        if (d.isShowing()) d.setMessage("已润色 " + dd + "/" + total + " 个镜头");
+                        if (d.isShowing()) {
+                            d.setMessage("第 " + sc + "/" + script.sceneCount + " 场 · 已润色 " + done + "/" + total + " 个镜头");
+                        }
                     });
                 }
                 runOnUiThread(() -> {
                     d.dismiss();
-                    String old = pageTitle();
                     shown = 0;
                     renderScript();
                     toast("润色完成：" + script.shots.size() + " 个镜头");
-                    AppLog.log(this, AppLog.AI, "短剧分镜 AI 润色完成 · " + book.title);
+                    AppLog.log(this, AppLog.AI, "短剧分镜 AI 通读润色完成 · " + book.title);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {

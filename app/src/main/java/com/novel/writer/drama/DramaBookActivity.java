@@ -48,6 +48,7 @@ public class DramaBookActivity extends DramaBase {
         final GlassDialog d = progressDialog("正在解析");
         new Thread(() -> {
             DramaModel.Analysis a = DramaAnalyzer.analyze(book.content);
+            DramaCache.put(book.id, a);
             runOnUiThread(() -> {
                 d.dismiss();
                 analysis = a;
@@ -132,7 +133,8 @@ public class DramaBookActivity extends DramaBase {
             box.addView(row);
         }
         if (analysis.scenes.size() > 12) {
-            box.addView(para("… 还有 " + (analysis.scenes.size() - 12) + " 场，短剧分镜默认取前 60 场。", 10.5f, SUB));
+            box.addView(para("… 还有 " + (analysis.scenes.size() - 12)
+                    + " 场。短剧分镜一次出 60 场，不够可以在分镜页「续做下一段」。", 10.5f, SUB));
         }
 
         // AI 配置

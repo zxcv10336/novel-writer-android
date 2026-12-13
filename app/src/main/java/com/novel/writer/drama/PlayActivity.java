@@ -184,7 +184,11 @@ public class PlayActivity extends Activity {
             String cached = store.loadGame(book.id, GAME_VERSION);
             if (cached != null) g = DramaModel.gameFromJson(cached);
             if (g == null || !DramaModel.validate(g).isEmpty()) {
-                DramaModel.Analysis a = DramaAnalyzer.analyze(book.content);
+                DramaModel.Analysis a = DramaCache.get(book.id);
+                if (a == null) {
+                    a = DramaAnalyzer.analyze(book.content);
+                    DramaCache.put(book.id, a);
+                }
                 List<String> names = new ArrayList<>();
                 for (DramaModel.Character c : a.characters) names.add(c.name);
                 g = GameGen.build(book.title, a.chapters, a.scenes, names);

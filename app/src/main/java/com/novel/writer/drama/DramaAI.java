@@ -89,36 +89,56 @@ final class DramaAI {
 
     // ================= 分镜润色 =================
 
-    Map<Integer, String> polishShots(String bookTitle, List<DramaModel.Shot> shots, String sceneText) {
+    /**
+     * 通读润色：按场送，带上人物表、本场场次信息、上一场结尾与上一批的画面，
+     * 让每一批都接着前一批往下写，不会各写各的。
+     */
+    Map<Integer, String> polishShots(String bookTitle, List<DramaModel.Shot> shots, String sceneHead,
+                                     String sceneText, String bible, String prevTail) {
         Map<Integer, String> out = new LinkedHashMap<>();
         if (!textReady() || shots.isEmpty()) return out;
-        try {
-            JSONArray payload = new JSONArray();
-            for (int i = 0; i < Math.min(16, shots.size()); i++) {
-                DramaModel.Shot s = shots.get(i);
-                JSONObject o = new JSONObject();
-                o.put("no", s.no);
-                o.put("size", s.size);
-                o.put("visual", s.visual);
-                o.put("line", s.line == null ? "" : s.line);
-                payload.put(o);
+        int batchSize = 12;
+        String tail = prevTail == null ? "" : prevTail;
+        for (int start = 0; start < shots.size(); start += batchSize) {
+            List<DramaModel.Shot> batch = shots.subList(start, Math.min(start + batchSize, shots.size()));
+            try {
+                JSONArray payload = new JSONArray();
+                for (DramaModel.Shot s : batch) {
+                    JSONObject o = new JSONObject();
+                    o.put("no", s.no);
+                    o.put("size", s.size);
+                    o.put("tag", s.tag == null ? "" : s.tag);
+                    o.put("visual", s.visual);
+                    o.put("line", s.line == null ? "" : s.line);
+                    payload.put(o);
+                }
+                String user = "你是短剧分镜师，正在把小说《" + bookTitle + "》改成能一集接一集连着看的短剧。\n"
+                        + (bible == null || bible.isEmpty() ? "" : "【全剧人物与地点】" + cut(bible, 220) + "\n")
+                        + "【本场】" + cut(sceneHead, 40) + "\n"
+                        + (tail.isEmpty() ? "" : "【刚过去的一段】" + cut(tail, 200) + "\n")
+                        + "【本场原文（节选）】" + cut(sceneText, 700) + "\n"
+                        + "【这批初版分镜】" + payload + "\n\n"
+                        + "请逐镜重写 visual（画面），规则：\n"
+                        + "1) 第一批的第一镜要交代「这场是怎么从上一场过来的」：同空间就用同一件器物、同一盏灯、同一个动作的余势接住；"
+                        + "换空间或跨时间就写出脚步、门轴、光线变化，不许凭空换景，不许偷偷改掉时间；\n"
+                        + "2) 一句中文不超过 46 字，写清景别、机位、光线方向、前后景关系，不复述台词，不出现“镜头”二字，不堆形容词；\n"
+                        + "3) 人物称呼、衣着、道具、光线方向在本场前后保持一致，相邻两镜不要重复机位与景别；\n"
+                        + "4) 台词一字不改，只改 visual。\n"
+                        + "只输出 JSON 数组，元素形如 {\"no\": 1, \"visual\": \"...\"}，不要任何解释或代码块标记。";
+                String raw = chat("你是电影摄影指导，只输出严格 JSON。", user, 0.6);
+                JSONArray arr = new JSONArray(cleanJson(raw));
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.getJSONObject(i);
+                    int no = o.optInt("no", -1);
+                    String v = o.optString("visual", "").trim();
+                    if (no > 0 && !v.isEmpty()) out.put(no, v);
+                }
+                DramaModel.Shot last = batch.get(batch.size() - 1);
+                String patched = out.get(last.no);
+                tail = (patched != null && !patched.isEmpty() ? patched : last.visual)
+                        + (last.line == null || last.line.isEmpty() ? "" : " 「" + last.line + "」");
+            } catch (Exception ignored) {
             }
-            String user = "你是短剧分镜师。下面是小说《" + bookTitle + "》的一个片段与初版分镜。\n"
-                    + "片段：" + cut(sceneText, 600) + "\n\n"
-                    + "初版分镜：" + payload + "\n\n"
-                    + "你是电影摄影指导。请为每个镜头重写「visual」画面描述，要求：一句中文，不超过 46 字；"
-                    + "必须交代景别、机位/运镜、光线方向与色温、构图关系（谁在前景谁在后景），写具体可拍的东西；"
-                    + "不要出现“镜头”二字，不要复述台词，不要抒情形容词堆砌。"
-                    + "只输出 JSON 数组，元素形如 {\"no\": 1, \"visual\": \"...\"}，不要任何解释或代码块标记。";
-            String raw = chat("你只输出严格 JSON，不含多余文字。", user, 0.6);
-            JSONArray arr = new JSONArray(cleanJson(raw));
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject o = arr.getJSONObject(i);
-                int no = o.optInt("no", -1);
-                String v = o.optString("visual", "").trim();
-                if (no > 0 && !v.isEmpty()) out.put(no, v);
-            }
-        } catch (Exception ignored) {
         }
         return out;
     }
