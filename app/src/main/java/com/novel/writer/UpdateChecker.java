@@ -74,11 +74,15 @@ public class UpdateChecker {
 
     public interface Progress {
         void onProgress(int percent, long done, long total);
+
+        /** 线路状态：正在连接 / 已连接 / 换线路，用来告诉用户“它还活着” */
+        default void onStage(String text) { }
     }
 
     /** 下载取消标记：界面点「取消」时置 true */
     public static class Download {
         public volatile boolean cancelled = false;
+        public volatile boolean stalled = false;
     }
 
     // ================= 版本工具 =================
@@ -302,8 +306,23 @@ public class UpdateChecker {
         return sb.toString();
     }
 
-    /** HEAD 取安装包体积；拿不到就返回 0（界面上不显示大小） */
-    private static long headSize(String url) {
+    /** HEAD 取安装包体积；拿不到就返回 0（界面上不显示大小）。同样给 8 秒硬超时 */
+    private static long headSize(final String url) {
+        ExecutorService ex = Executors.newSingleThreadExecutor();
+        java.util.concurrent.Future<Long> f = ex.submit(new java.util.concurrent.Callable<Long>() {
+            @Override public Long call() { return headSize0(url); }
+        });
+        try {
+            return f.get(8, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            f.cancel(true);
+            return 0;
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
+    private static long headSize0(String url) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -392,6 +411,39 @@ public class UpdateChecker {
     /** 直连 6 秒内平均低于这个速度就判定为慢，换加速线路（200 KB/s 以下下完要一分多钟） */
     private static final long SLOW_BPS = 200 * 1024;
     private static final long SPEED_WINDOW = 6000;
+    /** 12 秒一个字节都没进来，就认定这条线路没响应，直接掐断换下一条 */
+    private static final long STALL_MS = 12000;
+    /** 单条线路最多给两分钟，防止在 DNS 或代理握手上一挂到底 */
+    private static final long LINE_MS = 120000;
+
+    private static final Object LIVE_LOCK = new Object();
+    private static final java.util.ArrayList<HttpURLConnection> LIVE_CONN = new java.util.ArrayList<>();
+    private static volatile long LAST_BYTE_AT = System.currentTimeMillis();
+    private static volatile boolean STALLED = false;
+
+    private static void track(HttpURLConnection c) {
+        synchronized (LIVE_LOCK) { LIVE_CONN.add(c); }
+    }
+
+    private static void untrack(HttpURLConnection c) {
+        synchronized (LIVE_LOCK) { LIVE_CONN.remove(c); }
+    }
+
+    private static void touch() {
+        LAST_BYTE_AT = System.currentTimeMillis();
+    }
+
+    /** 掐断所有挂着的连接：读阻塞会立刻抛异常，流程就能往下走 */
+    private static void killAll() {
+        java.util.ArrayList<HttpURLConnection> copy;
+        synchronized (LIVE_LOCK) {
+            copy = new java.util.ArrayList<>(LIVE_CONN);
+            LIVE_CONN.clear();
+        }
+        for (HttpURLConnection c : copy) {
+            try { c.disconnect(); } catch (Throwable ignored) { }
+        }
+    }
 
     /** 这条线路太慢，值得换一条 */
     private static class SlowLine extends Exception {
@@ -412,57 +464,99 @@ public class UpdateChecker {
         }
         if (out.exists()) out.delete();
 
-        // 直连优先；慢或失败才走镜像。镜像拿到的包同样要过大小、包名、签名三道校验。
+        // 直连优先；慢、挂住或失败才走镜像。镜像拿到的包同样要过大小、包名、签名三道校验。
         String[] lines = new String[]{
                 r.apkUrl,
                 "https://gh-proxy.com/" + r.apkUrl,
                 "https://ghfast.top/" + r.apkUrl,
-                "https://gh-proxy.org/" + r.apkUrl
+                "https://gh-proxy.org/" + r.apkUrl,
+                "https://ghproxy.net/" + r.apkUrl
         };
-        Exception last = null;
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            if (line == null || line.isEmpty()) continue;
-            if (dl != null && dl.cancelled) throw new Exception("已取消下载");
-            try {
-                runLine(ctx, line, out, r, p, dl, i == 0);
-                if (r.apkSize > 0 && out.length() != r.apkSize) {
-                    long got = out.length();
-                    out.delete();
-                    throw new Exception("文件大小对不上（应为 " + r.apkSize + " 字节，实际 " + got + "）");
-                }
-                String bad = okApk(ctx, out);
-                if (!bad.isEmpty()) {
-                    out.delete();
-                    throw new Exception(bad);
-                }
-                AppLog.log(ctx, AppLog.SYS, "更新包下载完成：" + out.getName() + " · "
-                        + (out.length() / 1048576) + " MB · 线路" + (i + 1));
-                return out;
-            } catch (Cancelled ce) {
-                out.delete();
-                throw new Exception("已取消下载");
-            } catch (SlowLine sl) {
-                out.delete();
-                last = sl;
-                AppLog.log(ctx, AppLog.SYS, "直连下载偏慢，换加速线路重试");
-            } catch (Exception e) {
-                out.delete();
-                if (dl != null && dl.cancelled) throw new Exception("已取消下载");
-                last = e;
-                if (i < lines.length - 1) {
-                    AppLog.log(ctx, AppLog.SYS, "线路" + (i + 1) + "下载失败，换下一条：" + e.getMessage());
+
+        STALLED = false;
+        if (dl != null) dl.stalled = false;
+        touch();
+        final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean(false);
+        Thread watchdog = new Thread(new Runnable() {
+            @Override public void run() {
+                while (!stop.get()) {
+                    try { Thread.sleep(500); } catch (InterruptedException e) { return; }
+                    if (System.currentTimeMillis() - LAST_BYTE_AT > STALL_MS) {
+                        STALLED = true;       // 12 秒没进字节：这条线路当死了
+                        if (dl != null) dl.stalled = true;
+                        killAll();
+                    }
                 }
             }
+        }, "update-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+
+        Exception last = null;
+        try {
+            for (int i = 0; i < lines.length; i++) {
+                String line = lines[i];
+                if (line == null || line.isEmpty()) continue;
+                if (dl != null && dl.cancelled) throw new Exception("已取消下载");
+
+                STALLED = false;
+                if (dl != null) dl.stalled = false;
+                touch();
+                if (p != null) p.onStage("线路 " + (i + 1) + "/" + lines.length + " · 连接中…");
+
+                try {
+                    runLine(ctx, line, out, r, p, dl, i == 0, i + 1, lines.length);
+                    if (r.apkSize > 0 && out.length() != r.apkSize) {
+                        long got = out.length();
+                        out.delete();
+                        throw new Exception("文件大小对不上（应为 " + r.apkSize + " 字节，实际 " + got + "）");
+                    }
+                    String bad = okApk(ctx, out);
+                    if (!bad.isEmpty()) {
+                        out.delete();
+                        throw new Exception(bad);
+                    }
+                    AppLog.log(ctx, AppLog.SYS, "更新包下载完成：" + out.getName() + " · "
+                            + (out.length() / 1048576) + " MB · 线路" + (i + 1));
+                    if (p != null) p.onStage("下载完成 · 正在校验安装包");
+                    return out;
+                } catch (Cancelled ce) {
+                    out.delete();
+                    throw new Exception("已取消下载");
+                } catch (SlowLine sl) {
+                    out.delete();
+                    last = sl;
+                    AppLog.log(ctx, AppLog.SYS, "线路" + (i + 1) + "偏慢，换下一条");
+                    if (p != null) p.onStage("线路 " + (i + 1) + " 偏慢 · 换线路…");
+                } catch (Exception e) {
+                    out.delete();
+                    if (dl != null && dl.cancelled) throw new Exception("已取消下载");
+                    last = e;
+                    if (i < lines.length - 1) {
+                        AppLog.log(ctx, AppLog.SYS, "线路" + (i + 1) + "下载失败，换下一条：" + e.getMessage());
+                        if (p != null) p.onStage("线路 " + (i + 1) + " 没响应 · 换线路…");
+                    }
+                }
+            }
+        } finally {
+            stop.set(true);
+            killAll();
         }
         throw last != null ? last : new Exception("下载失败，请检查网络");
     }
 
     /** 一条线路：先探一次拿大小与是否支持分段，再决定多线程还是单线程 */
-    private static void runLine(Context ctx, String url, File out, Release r, Progress p, Download dl, boolean direct) throws Exception {
-        long[] pr = probe(url);
+    private static void runLine(Context ctx, String url, File out, Release r, Progress p, Download dl,
+                                boolean direct, int lineNo, int lineTotal) throws Exception {
+        long[] pr = probeTimed(url);
+        if (pr[0] < 0) throw new Exception("连不上这条线路");
         long total = pr[0] > 0 ? pr[0] : r.apkSize;
         if (total <= 0) throw new Exception("拿不到安装包大小");
+        if (p != null) {
+            p.onStage("线路 " + lineNo + "/" + lineTotal + " · "
+                    + (pr[1] == 1 ? "已连接，支持分段" : "已连接") + " · "
+                    + String.format("%.1f MB", total / 1048576f));
+        }
         if (pr[1] == 1 && total > 3L * 1024 * 1024) {
             try {
                 segments(url, out, total, p, dl, direct);
@@ -515,7 +609,7 @@ public class UpdateChecker {
         }
 
         long t0 = System.currentTimeMillis();
-        boolean cancelled = false, slow = false;
+        boolean cancelled = false, slow = false, dead = false, timeout = false;
         while (true) {
             boolean finished = latch.await(300, TimeUnit.MILLISECONDS);
             if (finished) break;
@@ -526,6 +620,18 @@ public class UpdateChecker {
                 break;
             }
             long el = System.currentTimeMillis() - t0;
+            if (STALLED || (dl != null && dl.stalled)) {
+                dead = true;
+                abort.set(true);
+                latch.await(2, TimeUnit.SECONDS);
+                break;
+            }
+            if (el > LINE_MS) {
+                timeout = true;
+                abort.set(true);
+                latch.await(2, TimeUnit.SECONDS);
+                break;
+            }
             if (direct && el > SPEED_WINDOW && done.get() < SLOW_BPS * el / 1000) {
                 slow = true;
                 abort.set(true);
@@ -537,6 +643,8 @@ public class UpdateChecker {
 
         if (cancelled) { out.delete(); throw new Cancelled(); }
         if (slow) { out.delete(); throw new SlowLine("直连速度低于 90 KB/s"); }
+        if (dead) { out.delete(); throw new Exception("这条线路 12 秒没有任何数据"); }
+        if (timeout) { out.delete(); throw new Exception("这条线路超过两分钟还没下完"); }
         if (firstErr[0] != null) { out.delete(); throw firstErr[0]; }
         if (out.length() != total) { out.delete(); throw new Exception("下载的文件不完整，请重试"); }
     }
@@ -554,10 +662,13 @@ public class UpdateChecker {
             try {
                 c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(10000);
-                c.setReadTimeout(20000);
+                c.setReadTimeout(15000);
                 c.setInstanceFollowRedirects(true);
                 c.setRequestProperty("User-Agent", UA);
+                c.setRequestProperty("Accept-Encoding", "identity");
+                c.setRequestProperty("Connection", "close");
                 c.setRequestProperty("Range", "bytes=" + from + "-" + end);
+                track(c);
                 int code = c.getResponseCode();
                 if (code == 200) throw new Exception("服务器不支持分段");
                 if (code != 206) throw new Exception("HTTP " + code);
@@ -568,7 +679,9 @@ public class UpdateChecker {
                 int k, lastPc = -1;
                 while ((k = in.read(buf)) > 0) {
                     if (abort.get()) throw new Exception("已中止");
+                    if (STALLED || (dl != null && dl.stalled)) throw new Exception("线路无响应");
                     if (dl != null && dl.cancelled) throw new Cancelled();
+                    touch();
                     raf.write(buf, 0, k);
                     got += k;
                     long d = done.addAndGet(k);
@@ -588,7 +701,7 @@ public class UpdateChecker {
             } finally {
                 try { if (in != null) in.close(); } catch (Exception e) { }
                 try { if (raf != null) raf.close(); } catch (Exception e) { }
-                if (c != null) c.disconnect();
+                if (c != null) { untrack(c); c.disconnect(); }
             }
         }
     }
@@ -601,9 +714,12 @@ public class UpdateChecker {
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(10000);
-            c.setReadTimeout(20000);
+            c.setReadTimeout(15000);
             c.setInstanceFollowRedirects(true);
             c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("Connection", "close");
+            track(c);
             int code = c.getResponseCode();
             if (code != 200 && code != 206) throw new Exception("下载失败：HTTP " + code);
             in = new java.io.BufferedInputStream(c.getInputStream(), 128 * 1024);
@@ -613,9 +729,12 @@ public class UpdateChecker {
             int k, lastPc = -1;
             while ((k = in.read(buf)) > 0) {
                 if (dl != null && dl.cancelled) throw new Cancelled();
+                if (STALLED || (dl != null && dl.stalled)) throw new Exception("线路无响应");
+                touch();
                 fos.write(buf, 0, k);
                 done += k;
                 long el = System.currentTimeMillis() - t0;
+                if (el > LINE_MS) throw new Exception("这条线路超过两分钟还没下完");
                 if (direct && el > SPEED_WINDOW && done < SLOW_BPS * el / 1000) {
                     throw new SlowLine("直连速度低于 90 KB/s");
                 }
@@ -628,13 +747,30 @@ public class UpdateChecker {
         } finally {
             try { if (fos != null) fos.close(); } catch (Exception e) { }
             try { if (in != null) in.close(); } catch (Exception e) { }
-            if (c != null) c.disconnect();
+            if (c != null) { untrack(c); c.disconnect(); }
         }
         if (out.length() != total) throw new Exception("下载的文件不完整，请重试");
     }
 
+    /** 探测放到单独线程里等结果，最久 8 秒；DNS 卡住也不会把整个下载拖死 */
+    private static long[] probeTimed(String url) {
+        ExecutorService ex = Executors.newSingleThreadExecutor();
+        java.util.concurrent.Future<long[]> f = ex.submit(new java.util.concurrent.Callable<long[]>() {
+            @Override public long[] call() { return probe(url); }
+        });
+        try {
+            return f.get(8, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            f.cancel(true);
+            killAll();
+            return new long[]{-1, -1};   // 连不上，别再浪费一次整包请求
+        } finally {
+            ex.shutdownNow();
+        }
+    }
+
     /** 探一次：{总大小, 是否支持分段} */
-    private static long[] probe(String url) {
+    private static long[] probe(final String url) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection();
@@ -642,7 +778,9 @@ public class UpdateChecker {
             c.setReadTimeout(10000);
             c.setInstanceFollowRedirects(true);
             c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Accept-Encoding", "identity");
             c.setRequestProperty("Range", "bytes=0-1");
+            track(c);
             int code = c.getResponseCode();
             String cr = c.getHeaderField("Content-Range");
             long total = 0;
@@ -654,7 +792,7 @@ public class UpdateChecker {
         } catch (Exception e) {
             return new long[]{0, 0};
         } finally {
-            if (c != null) c.disconnect();
+            if (c != null) { untrack(c); c.disconnect(); }
         }
     }
 
@@ -722,7 +860,7 @@ public class UpdateChecker {
         flp.topMargin = dp(a, 10);
         box.addView(file, flp);
 
-        TextView hint = tv(a, "多线程分段下载，速度偏慢会自动换线路", 10.5f, Theme.sub(), false);
+        final TextView hint = tv(a, "6 路分段下载 · 12 秒没数据会自动换线路", 10.5f, Theme.sub(), false);
         LinearLayout.LayoutParams hlp = lp();
         hlp.topMargin = dp(a, 4);
         box.addView(hint, hlp);
@@ -759,10 +897,25 @@ public class UpdateChecker {
         right.setGravity(Gravity.RIGHT);
         nums.addView(right, new LinearLayout.LayoutParams(0, -2, 1f));
 
+        LinearLayout btns = new LinearLayout(a);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams blp2 = lp();
+        blp2.topMargin = dp(a, 16);
+        box.addView(btns, blp2);
+
         TextView cancel = ghost(a, "取消下载");
-        LinearLayout.LayoutParams clp = lp();
-        clp.topMargin = dp(a, 16);
-        box.addView(cancel, clp);
+        btns.addView(cancel, new LinearLayout.LayoutParams(0, dp(a, Theme.H_BTN), 1f));
+
+        TextView browser = ghost(a, "用浏览器下载");
+        LinearLayout.LayoutParams blp3 = new LinearLayout.LayoutParams(0, dp(a, Theme.H_BTN), 1f);
+        blp3.leftMargin = dp(a, 8);
+        btns.addView(browser, blp3);
+
+        browser.setOnClickListener(v -> {
+            dl.cancelled = true;
+            try { d.dismiss(); } catch (Exception e) { }
+            openUrl(a, r.htmlUrl);
+        });
 
         d.setContentView(box);
         styleDialog(d, a);
@@ -780,6 +933,14 @@ public class UpdateChecker {
                 String err = null;
                 try {
                     f = download(a, r, new Progress() {
+                        @Override public void onStage(final String text) {
+                            a.runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    try { hint.setText(text); } catch (Throwable ignored) { }
+                                }
+                            });
+                        }
+
                         @Override public void onProgress(final int percent, final long done, final long total) {
                             a.runOnUiThread(new Runnable() {
                                 @Override public void run() {
